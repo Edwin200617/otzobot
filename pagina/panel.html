@@ -367,6 +367,18 @@
   table.corridas th { text-align: left; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); padding: 7px 8px; border-bottom: 2px solid var(--borde); white-space: nowrap; }
   table.corridas td { padding: 6px 8px; border-bottom: 1px solid var(--borde); font-variant-numeric: tabular-nums; white-space: nowrap; }
   table.corridas tr:last-child td { border-bottom: 0; }
+  /* Conteo de ventas y operaciones: MongoDB contra las dos bases de Neon */
+  .conteo-totales { margin-bottom: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .conteo-totales .tarjeta b small { font-size: .8rem; font-weight: 700; color: var(--suave); }
+  .tabla-conteo { overflow-x: auto; }
+  table.conteo th.grupo { text-align: center; border-bottom: 1px solid var(--borde); }
+  table.conteo th.grupo.mongo { color: var(--mongo); } table.conteo th.grupo.pg { color: var(--pg); }
+  table.conteo td.n, table.conteo th.n { text-align: right; }
+  table.conteo td.inicio-grupo, table.conteo th.inicio-grupo { border-left: 2px solid var(--borde); }
+  table.conteo td small { display: block; font-size: .74rem; color: #b07800; font-weight: 700; }
+  table.conteo td small.igual { color: var(--ok); }
+  table.conteo td.sin-dato { color: var(--error); font-weight: 700; }
+  table.conteo tfoot td { font-weight: 800; border-top: 2px solid var(--borde); border-bottom: 0; }
   table.corridas .num { text-align: right; }
   table.corridas td.cero { color: #b9aeaa; }
   .por-cl { display: inline-flex; gap: 4px; flex-wrap: wrap; }
@@ -639,7 +651,7 @@
 
     <div class="metricas">
       <section class="grupo-m mongo">
-        <h2>MongoDB <small>3 clústeres de Atlas</small></h2>
+        <h2>MongoDB <small>5 clústeres de Atlas</small></h2>
         <div class="tarjetas">
           <div class="tarjeta"><span>Documentos totales</span><b id="m-docs">—</b><small id="m-docs-sub"></small></div>
           <div class="tarjeta"><span>Documentos sincronizados</span><b id="m-sinc">—</b><small id="m-sinc-sub"></small></div>
@@ -657,6 +669,26 @@
         </div>
       </section>
     </div>
+
+    <section class="panel" id="seccion-conteo">
+      <h2>Ventas y operaciones <small>MongoDB y las dos bases de Neon</small></h2>
+      <p class="nota">MongoDB cuenta al instante lo que guardan los bots. Las bases de Neon se llenan cada vez que corre el ETL (cada 3 minutos), así que pueden ir un poco atrás: lo que les falta aparece en amarillo y se copia en la siguiente sincronización.</p>
+      <div class="tarjetas conteo-totales">
+        <div class="tarjeta" style="--m: var(--mongo)"><span>Total en MongoDB</span><b id="ct-mongo">—</b><small>5 clústeres de Atlas</small></div>
+        <div class="tarjeta" style="--m: var(--pg)"><span>Total en Neon · principal</span><b id="ct-principal">—</b><small id="ct-principal-sub"></small></div>
+        <div class="tarjeta" style="--m: var(--pg)"><span>Total en Neon · respaldo</span><b id="ct-respaldo">—</b><small id="ct-respaldo-sub"></small></div>
+      </div>
+      <div class="tabla-conteo">
+        <table class="corridas conteo">
+          <thead>
+            <tr><th rowspan="2">Clúster</th><th colspan="2" class="grupo mongo inicio-grupo">MongoDB</th><th colspan="2" class="grupo pg inicio-grupo">Neon · principal</th><th colspan="2" class="grupo pg inicio-grupo">Neon · respaldo</th></tr>
+            <tr><th class="n inicio-grupo">Ventas</th><th class="n">Operaciones</th><th class="n inicio-grupo">Ventas</th><th class="n">Operaciones</th><th class="n inicio-grupo">Ventas</th><th class="n">Operaciones</th></tr>
+          </thead>
+          <tbody id="conteo-filas"></tbody>
+          <tfoot id="conteo-total"></tfoot>
+        </table>
+      </div>
+    </section>
 
     <!-- Un solo diagrama: se muda al hueco de la pestana que este abierta (ver mostrar()). -->
     <div class="hueco" id="hueco-flujo-dashboard">
@@ -1448,6 +1480,62 @@
     pintarSemaforo();
   }
 
+  // ---------- Ventas y operaciones: MongoDB contra cada base de Neon ----------
+  const textoTotal = (c) => `${num(c.ventas)} ventas · ${num(c.operaciones)} operaciones`;
+
+  // Una celda de Neon: el numero y, si va atras de MongoDB, cuanto le falta.
+  function celdaNeon(fila, enNeon, enMongo, inicioGrupo) {
+    const td = document.createElement('td');
+    td.className = 'n' + (inicioGrupo ? ' inicio-grupo' : '');
+    if (enNeon == null) {
+      td.classList.add('sin-dato');
+      td.textContent = 'no responde';
+    } else {
+      td.textContent = num(enNeon);
+      const falta = enMongo - enNeon;
+      if (falta > 0) {
+        const s = document.createElement('small');
+        s.textContent = `faltan ${num(falta)}`;
+        td.append(s);
+      }
+    }
+    fila.append(td);
+  }
+
+  function filaDeConteo(etiqueta, mongo, bases) {
+    const fila = document.createElement('tr');
+    const nombre = document.createElement('td');
+    nombre.textContent = etiqueta;
+    fila.append(nombre);
+    [['ventas', true], ['operaciones', false]].forEach(([campo, inicio]) => {
+      const td = document.createElement('td');
+      td.className = 'n' + (inicio ? ' inicio-grupo' : '');
+      td.textContent = num(mongo[campo]);
+      fila.append(td);
+    });
+    for (const base of bases) {
+      celdaNeon(fila, base ? base.ventas : null, mongo.ventas, true);
+      celdaNeon(fila, base ? base.operaciones : null, mongo.operaciones, false);
+    }
+    return fila;
+  }
+
+  function pintarConteo(c) {
+    const neon = ['principal', 'respaldo'].map((id) => c.neon.find((b) => b.base === id) || null);
+    $('#ct-mongo').textContent = textoTotal(c.mongo);
+    neon.forEach((base, i) => {
+      const id = i ? 'respaldo' : 'principal';
+      const conteo = base && base.conteo;
+      $('#ct-' + id).textContent = !base ? 'sin base de respaldo' : conteo ? textoTotal(conteo) : 'no responde';
+      const faltan = conteo ? (c.mongo.ventas - conteo.ventas) + (c.mongo.operaciones - conteo.operaciones) : 0;
+      $('#ct-' + id + '-sub').textContent = !conteo ? '' : faltan > 0 ? `faltan ${num(faltan)} por sincronizar` : 'igual que MongoDB';
+    });
+    const filas = c.mongo.clusters.map((cl) => filaDeConteo('Cluster Mongo #' + cl.cluster, cl,
+      neon.map((base) => base && base.conteo ? base.conteo.clusters.find((x) => x.cluster === cl.cluster) || { ventas: 0, operaciones: 0 } : null)));
+    $('#conteo-filas').replaceChildren(...filas);
+    $('#conteo-total').replaceChildren(filaDeConteo('Total', c.mongo, neon.map((base) => base && base.conteo)));
+  }
+
   // ---------- Las dos bases de Neon ----------
   const basesPg = { activa: null, estados: {}, conRespaldo: true, reloj: null };
 
@@ -1617,6 +1705,7 @@
     $('#t-errores').classList.toggle('alerta', m.postgresql.erroresDeCarga > 0);
     $('#p-ultima').textContent = m.postgresql.ultimaSincronizacion ? fechaHora(m.postgresql.ultimaSincronizacion) : 'Nunca';
     $('#svg-registros').textContent = num(m.postgresql.registrosTotales);
+    if (m.ventasYOperaciones) pintarConteo(m.ventasYOperaciones);
     $('#svg-pendientes').textContent = m.mongodb.documentosPendientes ? `${num(m.mongodb.documentosPendientes)} pendientes` : 'al día';
   }
 
