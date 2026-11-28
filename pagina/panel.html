@@ -1,0 +1,2547 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bots de Otzo</title>
+<style>
+  :root {
+    color-scheme: light;
+    --rojo: #e2231a; --rojo-oscuro: #b3170f; --amarillo: #ffd100; --amarillo-suave: #fff4bf;
+    --fondo: #f7f4ef; --panel: #ffffff; --texto: #2b1b19; --suave: #6f5f5c; --borde: #e3dad6;
+    --ok: #1b7f3b; --ok-fondo: #e7f5ec; --error: #b3170f; --error-fondo: #fdeceb;
+    --alerta: #b45309; --alerta-fondo: #fff1dc;
+    --read: #1f6fd1; --insert: #1b7f3b; --update: #b45309; --delete: #b3170f;
+    --mongo: #1b8f4a; --pg: #44617f;
+    --f: 1; /* duracion base de las animaciones */
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; background: var(--fondo); color: var(--texto); }
+  header { background: var(--rojo); color: #fff; border-bottom: 6px solid var(--amarillo); }
+  .barra { max-width: 1200px; margin: 0 auto; padding: 14px 16px 0; display: flex; gap: 10px 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .marca { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; flex: 1; }
+  .marca b { font-size: 2rem; font-weight: 900; letter-spacing: .06em; line-height: 1; }
+  .marca span { font-size: 1.05rem; font-weight: 700; }
+  .marca small { opacity: .9; font-size: .9rem; }
+  nav { display: flex; gap: 4px; width: 100%; margin-top: 2px; }
+  nav a { font-weight: 800; text-decoration: none; padding: 10px 20px; border-radius: 8px 8px 0 0; background: var(--rojo-oscuro); color: #fff; }
+  nav a[aria-current="page"] { background: var(--amarillo); color: var(--texto); }
+  nav a:focus-visible, button:focus-visible { outline: 3px solid var(--amarillo); outline-offset: 2px; }
+  nav a:focus-visible { outline-color: #fff; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 48px; }
+  .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  h3 { font-size: 1.02rem; margin: 0; }
+  h2 small, h3 small { font-weight: 400; color: var(--suave); font-size: .85rem; margin-left: 4px; }
+  .nota { color: var(--suave); font-size: .9rem; margin: 0 0 12px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; background: #f1ebe8; padding: 1px 5px; border-radius: 4px; }
+  [hidden] { display: none !important; }
+
+  .aviso { border: 2px solid var(--alerta); background: var(--alerta-fondo); }
+  .aviso p { margin: 4px 0 0; }
+
+  /* ---------- Barra de estado y mandos ---------- */
+  .fila-estado { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+  .grupo-f { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .etiqueta { font-size: .85rem; font-weight: 700; color: var(--suave); }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: #f1ebe8; font-variant-numeric: tabular-nums; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; background: #b9aeaa; flex: none; }
+  .chip.bien { background: var(--ok-fondo); color: var(--ok); } .chip.bien .punto { background: var(--ok); }
+  .chip.mal { background: var(--error-fondo); color: var(--error); } .chip.mal .punto { background: var(--error); }
+  .chip.corriendo { background: var(--amarillo-suave); } .chip.corriendo .punto { background: #d99a00; animation: parpadeo .5s steps(2) infinite; }
+  .segmentado { display: inline-flex; border: 1.5px solid var(--borde); border-radius: 8px; overflow: hidden; }
+  .segmentado button { font: inherit; font-size: .9rem; font-weight: 700; border: 0; background: #fff; color: var(--texto); padding: 7px 12px; cursor: pointer; }
+  .segmentado button + button { border-left: 1.5px solid var(--borde); }
+  .segmentado button[aria-pressed="true"] { background: var(--amarillo); }
+
+  button.btn { font: inherit; font-weight: 700; padding: 9px 16px; border-radius: 8px; border: 1.5px solid var(--borde); background: #fff; color: var(--texto); cursor: pointer; }
+  button.btn:hover:not(:disabled) { border-color: var(--texto); }
+  button.btn.primario { background: var(--rojo); border-color: var(--rojo); color: #fff; }
+  button.btn.primario:hover:not(:disabled) { background: var(--rojo-oscuro); border-color: var(--rojo-oscuro); }
+  button.btn.amarillo { background: var(--amarillo); border-color: var(--amarillo); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .auto { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+  .interruptor { position: relative; width: 54px; height: 30px; border-radius: 999px; border: 0; background: #cfc5c1; cursor: pointer; transition: background .2s; flex: none; padding: 0; }
+  .interruptor .perilla { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: transform .2s; }
+  .interruptor[aria-checked="true"] { background: var(--ok); }
+  .interruptor[aria-checked="true"] .perilla { transform: translateX(24px); }
+  .auto.grande { font-size: 1.05rem; }
+  .auto.grande .interruptor { width: 64px; height: 36px; }
+  .auto.grande .perilla { width: 30px; height: 30px; }
+  .auto.grande .interruptor[aria-checked="true"] .perilla { transform: translateX(28px); }
+  .panel.todos { border: 2px solid var(--amarillo); background: linear-gradient(90deg, var(--amarillo-suave), #fff 60%); }
+  .cabeza-seccion { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+  .grupos { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e6d48a; }
+
+  /* ---------- Clusters ---------- */
+  .clusteres { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .cluster { border: 2px dashed #cfc5c1; border-radius: 12px; padding: 14px; background: #faf7f5; transition: border-color .3s, background .3s; }
+  .cluster[data-estado="activo"] { border-style: solid; border-color: var(--mongo); background: #fff; }
+  .cluster[data-estado="en_espera"] { border-color: #9cc7ad; background: #fbfdfb; }
+  .cluster[data-estado="error"] { border-style: solid; border-color: var(--error); background: var(--error-fondo); }
+  .cluster-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .estado-cl { font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #e9e1dd; color: var(--suave); white-space: nowrap; }
+  .cluster[data-estado="activo"] .estado-cl { background: var(--ok-fondo); color: var(--ok); }
+  .cluster[data-estado="error"] .estado-cl { background: #fff; color: var(--error); }
+  .meta { font-size: .82rem; color: var(--suave); margin: 2px 0 10px; overflow-wrap: anywhere; }
+  /* Un cuadrito por lugar del cluster (20): se pinta del color del bot que lo ocupa. */
+  .ocupacion { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .84rem; color: var(--suave); margin-bottom: 6px; }
+  .ocupacion b { font-size: 1.05rem; color: var(--texto); font-variant-numeric: tabular-nums; }
+  .barra-oc { height: 8px; border-radius: 999px; background: #ece5e1; overflow: hidden; margin-bottom: 8px; }
+  .barra-oc i { display: block; height: 100%; width: 0; background: var(--mongo); transition: width .4s; }
+  .lugares { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+  .lugar { aspect-ratio: 1; border: 1.5px dashed #d8cfcb; border-radius: 5px; background: #fff; }
+  .lugar.ocupado { border: 0; background: var(--c); animation: aparecer .3s ease-out; }
+  .extra { margin: 8px 0 0; font-size: .82rem; color: var(--alerta); font-weight: 700; }
+  .cifras-cl { margin: 10px 0 0; font-size: .86rem; color: var(--suave); font-variant-numeric: tabular-nums; }
+  .cifras-cl b { color: var(--texto); }
+  .error-cl { margin: 8px 0 0; color: var(--error); font-weight: 700; font-size: .86rem; }
+  .cluster[data-estado="sin_configurar"] .error-cl { color: var(--suave); font-weight: 600; }
+
+  /* ---------- Cuadricula de los 100 bots ---------- */
+  .tablero { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; }
+  @media (max-width: 900px) { .tablero { grid-template-columns: 1fr; } }
+  .bloque-bots + .bloque-bots { margin-top: 14px; }
+  .bloque-bots h3 { font-size: .9rem; color: var(--suave); margin-bottom: 6px; }
+  .rejilla { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+  .ficha-bot { font: inherit; position: relative; cursor: pointer; display: grid; place-items: center; gap: 0; padding: 6px 2px 5px; border-radius: 8px; border: 1.5px solid color-mix(in srgb, var(--c) 35%, #fff); background: #fff; color: var(--texto); line-height: 1.1; transition: background .2s, box-shadow .2s; }
+  .ficha-bot b { font-size: .95rem; font-variant-numeric: tabular-nums; }
+  .ficha-bot small { font-size: .62rem; font-weight: 800; color: var(--suave); letter-spacing: .02em; }
+  .ficha-bot .led { position: absolute; top: 4px; left: 4px; width: 7px; height: 7px; border-radius: 50%; background: #d8cfcb; }
+  .ficha-bot .cl { position: absolute; top: 2px; right: 4px; font-size: .58rem; font-weight: 900; color: var(--suave); }
+  .ficha-bot .cl.c1 { color: #14773b; } .ficha-bot .cl.c2 { color: #1f5f8b; } .ficha-bot .cl.c3 { color: #6a3f9c; } .ficha-bot .cl.c4 { color: #a3470f; } .ficha-bot .cl.c5 { color: #9b1c5a; }
+  .ficha-bot[data-auto="true"] .led { background: var(--ok); }
+  .ficha-bot[data-ocupado="true"] { background: color-mix(in srgb, var(--c) 18%, #fff); border-color: var(--c); }
+  .ficha-bot[data-ocupado="true"] .led { background: var(--amarillo); animation: parpadeo .4s steps(2) infinite; }
+  .ficha-bot[data-en-cola="true"] { border-style: dashed; }
+  .ficha-bot[data-en-cola="true"] .led { background: #9aa7b4; }
+  .ficha-bot[data-resultado="conflicto"] { border-color: var(--alerta); }
+  .ficha-bot[data-resultado="error"] { border-color: var(--error); background: var(--error-fondo); }
+  .ficha-bot[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--c); }
+  .ficha-bot:hover { border-color: var(--c); }
+  .leyenda-bots { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--suave); margin: 0 0 10px; }
+  .leyenda-bots span { display: inline-flex; align-items: center; gap: 5px; }
+  .leyenda-bots i { width: 8px; height: 8px; border-radius: 50%; background: #d8cfcb; }
+  .detalle-bot { position: sticky; top: 12px; }
+  .detalle-bot .vacio { border: 1.5px dashed var(--borde); border-radius: 12px; padding: 18px; text-align: center; }
+
+  /* ---------- Tarjeta de un bot (detalle) ---------- */
+  .bots { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .bot { background: var(--panel); border: 1.5px solid color-mix(in srgb, var(--c) 30%, #fff); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .flash-ok { animation: brillo-ok 1.1s ease-out; }
+  .flash-conflicto { animation: brillo-conflicto 1.1s ease-out; }
+  .flash-error { animation: brillo-error 1.1s ease-out; }
+  .bot-cabeza { display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 78px; height: 82px; flex: none; }
+  .avatar svg { width: 100%; height: 100%; overflow: visible; }
+  .bot h3 { font-size: 1.15rem; }
+  .papel { display: inline-block; font-size: .78rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 16%, #fff); color: var(--texto); }
+  .rol { margin: 2px 0 6px; color: var(--suave); font-size: .84rem; line-height: 1.35; }
+  .pastilla { display: inline-block; font-size: .76rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #f1ebe8; color: var(--suave); }
+  [data-ocupado="true"] .pastilla { background: var(--amarillo-suave); color: var(--texto); }
+  [data-auto="true"] .pastilla { background: var(--ok-fondo); color: var(--ok); }
+  .insignia-cl { display: inline-block; font-size: .74rem; font-weight: 800; padding: 3px 8px; border-radius: 6px; background: #f1ebe8; color: var(--suave); margin-left: 4px; white-space: nowrap; }
+  .insignia-cl.c1 { background: #e3f1e8; color: #14773b; }
+  .insignia-cl.c2 { background: #e2edf5; color: #1f5f8b; }
+  .insignia-cl.c3 { background: #eee7f6; color: #6a3f9c; }
+  .insignia-cl.c4 { background: #f8ebe0; color: #a3470f; }
+  .insignia-cl.c5 { background: #f6e4ed; color: #9b1c5a; }
+  .cliente { font-family: ui-monospace, Consolas, monospace; font-size: .76rem; color: var(--suave); margin-top: 3px; }
+
+  .globo { position: relative; display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 2px solid var(--c); border-radius: 12px; padding: 9px 12px; min-height: 62px; font-weight: 600; font-size: .9rem; }
+  .globo::before { content: ""; position: absolute; top: -10px; left: 30px; border: 9px solid transparent; border-bottom-color: var(--c); border-top: 0; }
+  .icono { flex: none; width: 26px; height: 26px; color: var(--c); display: grid; place-items: center; }
+  .icono svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  [data-accion="leer"] .icono { animation: escanear-icono .6s ease-in-out infinite alternate; }
+  [data-accion="pensar"] .icono { animation: pensar 1s ease-in-out infinite; }
+  [data-accion="cobrar"] .icono, [data-accion="ticket"] .icono { animation: brincar .5s ease-in-out infinite alternate; }
+  [data-accion="escribir"] .icono { animation: latido calc(var(--f) * .6s) ease-in-out infinite; }
+  .bot[data-accion="conflicto"] .globo, .bot[data-resultado="conflicto"] .globo { border-color: var(--alerta); background: var(--alerta-fondo); }
+  .bot[data-accion="conflicto"] .globo::before, .bot[data-resultado="conflicto"] .globo::before { border-bottom-color: var(--alerta); }
+  [data-accion="conflicto"] .icono, [data-resultado="conflicto"] .icono { color: var(--alerta); }
+  .bot[data-resultado="error"] .globo { border-color: var(--error); background: var(--error-fondo); }
+  .bot[data-resultado="error"] .globo::before { border-bottom-color: var(--error); }
+  [data-resultado="error"] .icono { color: var(--error); }
+  .bot[data-resultado="ok"] .globo { border-color: var(--ok); background: var(--ok-fondo); }
+  .bot[data-resultado="ok"] .globo::before { border-bottom-color: var(--ok); }
+  [data-resultado="ok"] .icono { color: var(--ok); }
+
+  .pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .pasos li { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: #faf7f5; border: 1px solid var(--borde); font-size: .88rem; color: var(--suave); }
+  .pasos .num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #e9e1dd; color: var(--suave); font-weight: 800; font-size: .78rem; flex: none; position: relative; z-index: 1; }
+  .pasos .nombre { position: relative; z-index: 1; }
+  .pasos .barra-p { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; transform: scaleX(0); transform-origin: left center; background: color-mix(in srgb, var(--c) 16%, transparent); }
+  .pasos li.activo { color: var(--texto); font-weight: 700; border-color: var(--c); }
+  .pasos li.activo .num { background: var(--c); color: #fff; }
+  .pasos li.activo .barra-p { animation: llenar calc(var(--f) * .9s) linear forwards; }
+  .pasos li.hecho { color: var(--texto); }
+  .pasos li.hecho .num { background: var(--ok); color: #fff; }
+  .pasos li.hecho .num::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; background: var(--ok); border-radius: 50%; }
+  .pasos li.conflicto { border-color: var(--alerta); background: var(--alerta-fondo); }
+  .pasos li.conflicto .num { background: var(--alerta); color: #fff; }
+  .pasos li.fallo { border-color: var(--error); background: var(--error-fondo); color: var(--error); }
+  .pasos li.fallo .num { background: var(--error); color: #fff; }
+  .bot[data-claro="true"] .pasos li.activo .num { color: var(--texto); }
+
+  .detalle { border: 1px dashed var(--borde); border-radius: 8px; padding: 7px 10px; font-size: .84rem; background: #fffdf5; animation: aparecer .3s ease-out; }
+  .detalle ul { margin: 0; padding-left: 18px; }
+  .detalle b { display: block; margin-top: 3px; }
+
+  .cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+  .cifras div { background: #faf7f5; border-radius: 8px; padding: 5px 6px; text-align: center; }
+  .cifras dt { font-size: .7rem; color: var(--suave); font-weight: 700; }
+  .cifras dd { margin: 0; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .cambio { animation: latido .4s ease-out; }
+  .c-exitos { color: var(--ok); } .c-conflictos { color: var(--alerta); } .c-errores { color: var(--error); }
+
+  /* Contadores CRUD */
+  .crud { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .crud span { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: .68rem; font-weight: 800; letter-spacing: .02em; padding: 4px 7px; border-radius: 6px; border: 1.5px solid var(--o); color: var(--o); background: #fff; }
+  .crud span b { font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .crud span.encendida { background: var(--o); color: #fff; }
+  .op-read { --o: var(--read); } .op-insert { --o: var(--insert); } .op-update { --o: var(--update); } .op-delete { --o: var(--delete); }
+  .mandos { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: auto; padding-top: 2px; }
+
+  /* ---------- Robot ---------- */
+  .robot .cabeza, .robot .cuerpo { fill: var(--c, #8a7a76); stroke: rgba(43,27,25,.25); stroke-width: 2; }
+  .robot .oreja { fill: #8a7a76; }
+  .robot .antena { stroke: #8a7a76; stroke-width: 3; stroke-linecap: round; }
+  .robot .foco { fill: #cfc5c1; transform-box: fill-box; transform-origin: center; }
+  .robot .visor { fill: #2b1b19; }
+  .robot .ojos { transform-box: fill-box; transform-origin: center; }
+  .robot .ojo { fill: #ffd100; transform-box: fill-box; transform-origin: center; animation: parpadear 5s infinite; }
+  .robot .boca { fill: none; stroke: #2b1b19; stroke-width: 3; stroke-linecap: round; display: none; }
+  .robot .boca.sorpresa { fill: #2b1b19; stroke: none; }
+  .robot .boca.neutra { display: inline; }
+  .robot .cara { transform-box: view-box; transform-origin: 40px 40px; }
+  [data-resultado] .robot .boca.neutra, [data-accion="conflicto"] .robot .boca.neutra { display: none; }
+  [data-resultado="ok"] .robot .boca.feliz { display: inline; }
+  [data-resultado="error"] .robot .boca.triste { display: inline; }
+  [data-resultado="nada"] .robot .boca.neutra { display: inline; }
+  [data-resultado="conflicto"] .robot .boca.sorpresa, [data-accion="conflicto"] .robot .boca.sorpresa { display: inline; }
+  [data-accion="conflicto"] .robot .boca.feliz, [data-accion="conflicto"] .robot .boca.triste { display: none; }
+  [data-auto="true"] .robot .foco { fill: #22c55e; animation: foco-auto 1.4s ease-in-out infinite; }
+  [data-accion="escribir"] .robot .foco, [data-accion="cobrar"] .robot .foco { fill: var(--amarillo); animation: parpadeo .22s steps(2) infinite; }
+  [data-accion="leer"] .robot .ojos { animation: escanear .55s ease-in-out infinite alternate; }
+  [data-accion="pensar"] .robot .cara { animation: inclinar 1.3s ease-in-out infinite; }
+  [data-ocupado="true"] .avatar { animation: flotar 1s ease-in-out infinite; }
+  [data-accion="conflicto"] .avatar, .flash-error .avatar { animation: sacudir .45s ease-in-out 2; }
+  [data-ocupado="false"][data-auto="false"] .robot .ojo { animation: none; transform: scaleY(.3); }
+
+  /* ---------- Dashboard: estado de sincronizacion ---------- */
+  .sync-fila { display: grid; gap: 16px; grid-template-columns: minmax(280px, 1.1fr) minmax(260px, 1fr); align-items: stretch; }
+  @media (max-width: 760px) { .sync-fila { grid-template-columns: 1fr; } }
+  .semaforo { display: grid; gap: 8px; }
+  .luz { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 2px solid var(--borde); background: #faf7f5; color: #a39894; font-weight: 800; font-size: 1.02rem; transition: all .25s; }
+  .luz i { width: 18px; height: 18px; border-radius: 50%; background: #d8cfcb; flex: none; }
+  .luz small { font-weight: 600; font-size: .82rem; margin-left: auto; text-align: right; }
+  .luz.activa { color: var(--texto); background: #fff; }
+  .luz.sincronizado.activa { border-color: var(--ok); background: var(--ok-fondo); } .luz.sincronizado.activa i { background: var(--ok); box-shadow: 0 0 0 5px #1b7f3b33; }
+  .luz.en_ejecucion.activa { border-color: #d99a00; background: var(--amarillo-suave); } .luz.en_ejecucion.activa i { background: #e0a400; animation: pulso-luz .7s ease-in-out infinite; }
+  .luz.error.activa { border-color: var(--error); background: var(--error-fondo); } .luz.error.activa i { background: var(--error); box-shadow: 0 0 0 5px #b3170f33; }
+  .sync-datos { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+  .sync-datos dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: .92rem; }
+  .sync-datos dt { color: var(--suave); font-weight: 700; }
+  .sync-datos dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .sync-error { color: var(--error); font-weight: 700; font-size: .88rem; margin: 0; }
+
+  /* ---------- Dashboard: metricas ---------- */
+  .metricas { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: 16px; }
+  .grupo-m { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px 16px; }
+  .grupo-m.mongo { --m: var(--mongo); } .grupo-m.pg { --m: var(--pg); }
+  .grupo-m h2 { margin-bottom: 10px; }
+  .tarjetas { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); }
+  .tarjeta { border: 1px solid color-mix(in srgb, var(--m) 18%, #fff); background: color-mix(in srgb, var(--m) 9%, #fff); color: var(--texto); border-radius: 8px; padding: 9px 12px; min-height: 76px; }
+  .tarjeta span { display: block; font-size: .8rem; color: color-mix(in srgb, var(--m) 70%, #333); font-weight: 700; }
+  .tarjeta b { display: block; font-size: 1.55rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .tarjeta b.texto { font-size: 1.05rem; padding-top: 5px; }
+  .tarjeta small { color: var(--suave); font-size: .76rem; }
+  .tarjeta.alerta { --m: var(--error); } .tarjeta.alerta b { color: var(--error); }
+
+  /* ---------- Dashboard: flujo de datos ---------- */
+  .hueco { display: contents; }
+  .flujo { overflow-x: auto; }
+  .flujo svg { display: block; width: 100%; min-width: 860px; height: auto; }
+  .txt { font-family: system-ui, "Segoe UI", Arial, sans-serif; fill: var(--texto); }
+  .txt.suave { fill: var(--suave); }
+  .txt.titulo-col { fill: var(--suave); font-size: 11px; font-weight: 800; letter-spacing: 1.5px; }
+  .ruta { fill: none; stroke: #e3dad6; stroke-width: 3.5; stroke-linecap: round; transition: stroke .3s, opacity .3s; }
+  .ruta.de-bot { opacity: 0; stroke: color-mix(in srgb, var(--c) 45%, #fff); }
+  .ruta.de-bot.asignada { opacity: 1; }
+  .ruta.a-cluster { opacity: .35; }
+  .ruta.a-cluster.en-uso { opacity: 1; stroke: #9cc7ad; }
+  .ruta.a-etl { stroke-dasharray: 5 7; }
+  .ruta.corriendo { stroke: var(--c, #6f5f5c); stroke-dasharray: 10 9; opacity: 1; animation: fluir calc(var(--f) * .7s) linear infinite; }
+  .ruta.etl-corriendo { stroke: #e0a400; stroke-dasharray: 10 9; opacity: 1; animation: fluir .5s linear infinite; }
+  .paquete { stroke-width: 2.5; filter: drop-shadow(0 1px 2px #0003); }
+  .nodo-bot, .nodo-cl, #nodo-api, #nodo-etl, #nodo-pg { transform-box: fill-box; transform-origin: center; }
+  .punto-bot { fill: #fff; stroke: var(--c); stroke-width: 1.5; transition: fill .25s; }
+  .punto-bot.asignado { fill: color-mix(in srgb, var(--c) 35%, #fff); }
+  .punto-bot.trabajando { fill: var(--c); }
+  .ocupa-svg { fill: #ece5e1; }
+  .ocupa-svg-lleno { fill: var(--mongo); transition: width .4s; }
+  .pulso { animation: latido .45s ease-out; }
+  .op-svg { font-size: 10px; font-weight: 800; opacity: 0; transition: opacity .25s; }
+  .op-svg.visible { opacity: 1; }
+  .caja-nodo { fill: #fff; stroke: #cfc5c1; stroke-width: 2.5; }
+  .nodo-cl .caja-nodo { stroke-dasharray: 8 6; fill: #f6f2ef; transition: fill .3s, stroke .3s; }
+  .nodo-cl[data-estado="activo"] .caja-nodo { fill: #fff; stroke: var(--mongo); stroke-width: 3; stroke-dasharray: none; }
+  .nodo-cl[data-estado="en_espera"] .caja-nodo { fill: #fbfdfb; stroke: #9cc7ad; }
+  .nodo-cl[data-estado="error"] .caja-nodo { fill: var(--error-fondo); stroke: var(--error); stroke-dasharray: none; }
+  #engrane { transform-box: fill-box; transform-origin: center; }
+  #nodo-etl.girando #engrane { animation: girar 1.2s linear infinite; }
+  /* Las dos bases de Neon: la que atiende brilla en verde; la caida se apaga con una X;
+     la principal que vuelve se marca en amarillo mientras el ETL la pone al dia. */
+  .base-pg { transform-box: fill-box; transform-origin: center; }
+  .base-pg .cuerpo { fill: #44617f; transition: fill .4s; } .base-pg .tapa { fill: #6f8aa6; transition: fill .4s; } .base-pg .fondo { fill: #34495f; transition: fill .4s; }
+  .base-pg .marco { fill: none; stroke: transparent; stroke-width: 4; }
+  .base-pg .equis { display: none; stroke: var(--error); stroke-width: 7; stroke-linecap: round; }
+  .base-pg.activa .marco { stroke: var(--ok); animation: brillo-base 1.6s ease-in-out infinite; }
+  .base-pg.caida .cuerpo { fill: #b9b1ae; } .base-pg.caida .tapa { fill: #d6cfcc; } .base-pg.caida .fondo { fill: #9c9390; }
+  .base-pg.caida .equis { display: inline; }
+  .base-pg.cayendo { animation: sacudir .45s ease-in-out 2; }
+  .base-pg.al-dia .marco { stroke: #e0a400; stroke-dasharray: 10 8; animation: fluir .6s linear infinite; }
+  .estado-pg { font-size: 11.5px; font-weight: 800; }
+  .estado-pg.ok { fill: var(--ok); } .estado-pg.mal { fill: var(--error); } .estado-pg.espera { fill: #b07800; } .estado-pg.listo { fill: var(--suave); }
+  .ruta.cambio-pg { stroke: transparent; }
+  #nodo-etl.girando .caja-nodo { stroke: #e0a400; fill: var(--amarillo-suave); }
+
+  /* ---------- Dashboard: detalle de pendientes (modal) ---------- */
+  .enlace { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .enlace .ver { font-size: .8rem; font-weight: 800; color: var(--rojo); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .enlace:hover .ver { color: var(--rojo-oscuro); }
+  #svg-pendientes { cursor: pointer; text-decoration: underline; }
+  dialog.modal { border: 0; border-radius: 14px; padding: 0; width: min(1000px, calc(100vw - 32px)); max-height: calc(100vh - 48px); color: var(--texto); box-shadow: 0 24px 70px #0006; overflow: hidden; }
+  dialog.modal[open] { display: flex; flex-direction: column; animation: abrir-modal .22s ease-out; }
+  dialog.modal::backdrop { background: #2b1b1999; }
+  .modal-cabeza { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 16px 18px 12px; border-bottom: 6px solid var(--amarillo); background: var(--rojo); color: #fff; }
+  .modal-cabeza h2 { font-size: 1.25rem; }
+  .modal-cabeza p { margin: 2px 0 0; font-size: .9rem; }
+  .modal-cerrar { font: inherit; font-weight: 800; line-height: 1; border: 0; border-radius: 8px; padding: 10px 13px; background: var(--rojo-oscuro); color: #fff; cursor: pointer; flex: none; }
+  .modal-cerrar:hover { background: #8f120b; }
+  .modal-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 14px 18px 0; }
+  .modal-resumen .tarjeta { --m: var(--mongo); min-height: 0; }
+  .modal-filtros { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 18px; }
+  .modal-cuerpo { overflow: auto; padding: 0 18px; flex: 1; min-height: 160px; }
+  .modal-pie { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 18px; border-top: 1px solid var(--borde); background: #faf7f5; }
+  .modal-pie .nota { margin: 0; }
+  table.mov { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  table.mov th { position: sticky; top: 0; z-index: 1; background: #fff; text-align: left; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); padding: 8px; border-bottom: 2px solid var(--borde); white-space: nowrap; }
+  table.mov td { padding: 7px 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  table.mov td.hora-m { font-variant-numeric: tabular-nums; color: var(--suave); white-space: nowrap; }
+  table.mov td small { display: block; color: var(--suave); font-size: .78rem; }
+  table.mov tr.nueva td { animation: fila-nueva 1.6s ease-out; }
+  .quien-m { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; white-space: nowrap; }
+  .quien-m i { width: 10px; height: 10px; border-radius: 50%; background: var(--c, #b9aeaa); flex: none; }
+  .quien-m.nadie { font-weight: 400; color: var(--suave); }
+  .tipo-doc { display: inline-block; font-size: .72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #f1ebe8; color: var(--suave); white-space: nowrap; }
+  .tipo-doc.venta { background: #e4eefb; color: #1a56a0; }
+  .tipo-doc.operacion { background: var(--alerta-fondo); color: var(--alerta); }
+  .tipo-doc.producto { background: #efe7f8; color: #5b3a8e; }
+  .op-m { display: inline-block; font-size: .7rem; font-weight: 800; letter-spacing: .02em; padding: 1px 7px; border-radius: 6px; border: 1.5px solid var(--o); color: var(--o); white-space: nowrap; }
+  @keyframes abrir-modal { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes fila-nueva { from { background: var(--amarillo-suave); } to { background: transparent; } }
+
+  /* ---------- Dashboard: historial de sincronizaciones por hora ---------- */
+  .horas { display: grid; gap: 10px; }
+  details.hora { border: 1.5px solid var(--borde); border-radius: 10px; background: #fff; overflow: hidden; }
+  details.hora[open] { border-color: #cfc5c1; }
+  details.hora summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 10px 14px; }
+  details.hora summary::-webkit-details-marker { display: none; }
+  details.hora summary:hover { background: #faf7f5; }
+  details.hora summary:focus-visible { outline: 3px solid var(--amarillo); outline-offset: -3px; }
+  .flecha-h { width: 10px; height: 10px; border-right: 2.5px solid var(--suave); border-bottom: 2.5px solid var(--suave); transform: rotate(-45deg); transition: transform .2s; flex: none; margin: 0 2px 0 4px; }
+  details.hora[open] .flecha-h { transform: rotate(45deg); }
+  .hora-titulo { flex: 1 1 250px; display: flex; flex-direction: column; line-height: 1.3; }
+  .hora-titulo b { font-size: 1.08rem; font-weight: 900; }
+  .hora-titulo span { color: var(--suave); font-size: .84rem; }
+  .hora-tira { display: flex; gap: 3px; align-items: flex-end; height: 30px; flex: none; }
+  .hora-tira i { width: 8px; border-radius: 3px 3px 0 0; background: #d8cfcb; }
+  .hora-tira i.con-datos { background: var(--ok); }
+  .hora-tira i.fallo { background: var(--error); }
+  .hora-cifras { flex: 1 1 330px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .hora-cifras .chip { font-size: .8rem; padding: 4px 10px; }
+  .hora-cuerpo { padding: 0 14px 12px; overflow-x: auto; }
+  table.corridas { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  table.corridas th { text-align: left; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); padding: 7px 8px; border-bottom: 2px solid var(--borde); white-space: nowrap; }
+  table.corridas td { padding: 6px 8px; border-bottom: 1px solid var(--borde); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.corridas tr:last-child td { border-bottom: 0; }
+  table.corridas .num { text-align: right; }
+  table.corridas td.cero { color: #b9aeaa; }
+  .por-cl { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .por-cl span { font-size: .74rem; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: #f1ebe8; color: var(--suave); }
+  .por-cl span.con { background: var(--ok-fondo); color: var(--ok); }
+  .por-cl span.mal { background: var(--error-fondo); color: var(--error); }
+
+  /* ---------- Dashboard: transformacion del ETL (JSON -> tablas) ---------- */
+  .tr-pasos { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 10px; }
+  .tr-paso { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: .9rem; padding: 5px 14px 5px 6px; border-radius: 999px; background: #f1ebe8; color: var(--suave); transition: background .25s, color .25s, box-shadow .25s; }
+  .tr-paso b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #cfc5c1; color: #fff; font-size: .82rem; transition: background .25s; }
+  .tr-paso.activo { background: var(--amarillo-suave); color: var(--texto); box-shadow: inset 0 0 0 2px #e0a400; }
+  .tr-paso.activo b { background: #d99a00; }
+  .tr-paso.hecho { background: var(--ok-fondo); color: var(--ok); }
+  .tr-paso.hecho b { background: var(--ok); }
+  .tr-explica { min-height: 66px; border: 1.5px dashed #cfc5c1; border-radius: 10px; padding: 10px 14px; background: #faf7f5; font-size: .93rem; margin-bottom: 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .tr-explica .ruta-t { font: 700 .88rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+  .tr-explica .flecha-t { color: var(--suave); padding: 0 8px; font-weight: 700; }
+  .tr-explica .titulo-t { font-weight: 900; }
+  .tr-lienzo { display: grid; grid-template-columns: minmax(300px, 392px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .tr-lienzo { grid-template-columns: 1fr; } }
+  .tr-col > h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
+  /* Las tablas se quedan a la vista mientras se recorre el documento. */
+  @media (min-width: 901px) { .tr-col.fija { position: sticky; top: 12px; } }
+  .tr-col > h3 small { margin: 0; }
+  .sello { font-size: .68rem; font-weight: 900; letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; color: #fff; }
+  .sello.mongo { background: var(--mongo); }
+  .sello.pg { background: var(--pg); }
+  .json { margin: 0; font: 12px/1.5 ui-monospace, Consolas, "Courier New", monospace; background: #fffdf8; border: 1.5px solid #9cc7ad; border-radius: 10px; padding: 12px 10px 12px 12px; overflow-x: auto; white-space: pre; transition: box-shadow .3s; }
+  .json.leyendo { box-shadow: 0 0 0 5px #1b8f4a40; animation: latido .8s ease-in-out 2; }
+  .json .signo { color: #a39894; }
+  .json .grupo-items { color: #8a4b08; }
+  .dato { font: inherit; border: 1.5px solid transparent; background: none; border-radius: 6px; padding: 0 3px; margin: 0 -3px; cursor: pointer; color: var(--texto); transition: background .25s, border-color .25s; }
+  .dato .llave { color: #8a4b08; }
+  .dato .valor { color: #1a56a0; }
+  .dato .valor.texto { color: #1b7f3b; }
+  .dato:hover { background: #f1ebe8; }
+  .dato.pintado, .dato.elegido { background: color-mix(in srgb, var(--c) 13%, #fff); border-color: var(--c); }
+  .dato.pintado .llave, .dato.pintado .valor, .dato.pintado .signo, .dato.elegido .llave, .dato.elegido .valor, .dato.elegido .signo { color: color-mix(in srgb, var(--c) 82%, #000); font-weight: 700; }
+  .dato.no-copia { border-style: dashed; }
+  .dato.sacude { animation: sacudir .4s ease-in-out; }
+  .tablas-pg { display: grid; gap: 12px; }
+  .tabla-pg { border: 1.5px solid color-mix(in srgb, var(--c) 35%, #fff); border-radius: 10px; background: #fff; transition: box-shadow .3s; }
+  .tabla-pg.destino { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 28%, transparent); }
+  .tabla-pg-cabeza { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 7px 12px 4px; }
+  .tabla-pg-cabeza b { font: 800 1rem/1.3 ui-monospace, Consolas, monospace; color: var(--c); }
+  .tabla-pg-cabeza small { color: var(--suave); font-size: .78rem; }
+  .tabla-pg-rollo { overflow-x: auto; padding: 0 8px 8px; }
+  .tabla-pg-nota { margin: 0; padding: 2px 12px 10px; color: var(--suave); font-size: .86rem; }
+  table.pg { border-collapse: collapse; font: 11.5px/1.35 ui-monospace, Consolas, monospace; width: 100%; }
+  table.pg th { text-align: left; font-weight: 700; color: var(--suave); padding: 4px 5px; border-bottom: 2px solid var(--borde); vertical-align: bottom; }
+  table.pg th em { display: block; font-style: normal; font-size: .82em; font-weight: 900; letter-spacing: .04em; color: var(--c); min-height: 1.35em; }
+  table.pg td { padding: 1px 0; border-bottom: 1px solid #f1ebe8; }
+  .celda { font: inherit; display: block; width: 100%; text-align: left; border: 1.5px solid transparent; background: none; border-radius: 6px; padding: 3px 5px; cursor: pointer; white-space: nowrap; color: var(--texto); max-width: 190px; overflow: hidden; text-overflow: ellipsis; transition: background .25s, border-color .25s, opacity .35s; }
+  .celda:hover { background: #f1ebe8; }
+  .celda.etl { color: var(--suave); font-style: italic; }
+  .celda.vacia { opacity: 0; }
+  .celda.llego { background: color-mix(in srgb, var(--c) 15%, #fff); border-color: var(--c); animation: latido .45s ease-out; }
+  .ficha { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; font: 700 12px/1.2 ui-monospace, Consolas, monospace; padding: 4px 9px; border-radius: 999px; background: var(--c); color: #fff; box-shadow: 0 4px 12px #0005; white-space: nowrap; max-width: 230px; overflow: hidden; text-overflow: ellipsis; will-change: transform; }
+  .tr-leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .82rem; color: var(--suave); margin: 14px 0 0; }
+  .tr-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .tr-leyenda i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); flex: none; }
+  .tr-leyenda i.hueco { background: #f1ebe8; border: 2px dashed #8a7f7b; }
+
+
+  /* ---------- Pestana Movimientos ---------- */
+  .mov-mandos { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 12px 0 14px; }
+  .mov-buscar { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--borde); border-radius: 8px; padding: 0 10px; background: #fff; }
+  .mov-buscar input { flex: 1; font: inherit; border: 0; padding: 8px 0; outline: none; background: transparent; min-width: 0; }
+  .mov-buscar:focus-within { border-color: var(--texto); }
+  .mov-resumen { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 16px; }
+  .mov-cl { font: inherit; text-align: left; cursor: pointer; border: 1px solid color-mix(in srgb, var(--k) 20%, #fff); border-radius: 10px; padding: 12px 14px; color: var(--texto); background: color-mix(in srgb, var(--k) 9%, #fff); display: grid; gap: 6px; transition: transform .15s, box-shadow .15s; }
+  .mov-cl:hover { transform: translateY(-2px); }
+  .mov-cl[aria-pressed="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 45%, #fff); background: color-mix(in srgb, var(--k) 16%, #fff); }
+  .mov-cl b { font-size: 1.05rem; color: color-mix(in srgb, var(--k) 80%, #222); }
+  .mov-cl .cifras-m { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .86rem; font-variant-numeric: tabular-nums; }
+  .mov-cl .cifras-m strong { font-size: 1.2rem; display: block; line-height: 1.1; }
+  .mov-cl.c1 { --k: #14773b; } .mov-cl.c2 { --k: #1f5f8b; } .mov-cl.c3 { --k: #6a3f9c; } .mov-cl.c4 { --k: #a3470f; } .mov-cl.c5 { --k: #9b1c5a; }
+  .mov-tabla { overflow-x: auto; }
+  .mov-id { display: inline-flex; align-items: center; gap: 6px; }
+  .mov-id code { font-size: .78rem; white-space: nowrap; }
+  table.mov td.mov-texto { min-width: 280px; }
+  table.mov td.mov-texto small { margin-top: 3px; line-height: 1.35; }
+  .mov-paginas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 14px 0 4px; }
+  .mov-paginas span { min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; color: var(--suave); }
+  .mov-paginas .btn:disabled { opacity: .4; cursor: default; }
+  .copiar { font: inherit; font-size: .74rem; font-weight: 800; border: 1.5px solid var(--borde); background: #fff; border-radius: 6px; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+  .copiar:hover { border-color: var(--texto); }
+  .copiar.hecho { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .estado-pg { font-size: .74rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .estado-pg.si { background: var(--ok-fondo); color: var(--ok); }
+  .estado-pg.no { background: var(--alerta-fondo); color: var(--alerta); }
+  .ayuda-atlas { border-radius: 10px; background: #f1ebe8; padding: 12px 14px; font-size: .9rem; margin-top: 14px; }
+  .ayuda-atlas p { margin: 0 0 4px; }
+  /* ---------- Dashboard: bots en miniatura ---------- */
+  .minis { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); max-height: 560px; overflow-y: auto; padding-right: 4px; }
+  .mini { border: 1.5px solid color-mix(in srgb, var(--c) 30%, #fff); border-radius: 10px; padding: 7px 9px; display: grid; gap: 5px; background: #fff; }
+  .mini-cabeza { display: flex; gap: 7px; align-items: center; min-width: 0; }
+  .mini .avatar { width: 28px; height: 30px; }
+  .mini h3 { font-size: .86rem; }
+  .mini .crud span { padding: 2px 5px; font-size: .6rem; }
+  .mini .crud span b { font-size: .78rem; }
+  .mini-datos { flex: 1; min-width: 0; line-height: 1.25; }
+  .mini-titulo { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+  .mini-titulo .insignia-cl { margin-left: 0; }
+  .mini-datos small { color: var(--suave); font-size: .78rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini .crud { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+
+  /* ---------- Bitacora ---------- */
+  .bitacora { list-style: none; margin: 0; padding: 0; max-height: 380px; overflow-y: auto; }
+  .bitacora.corta { max-height: 290px; }
+  .bitacora li { display: grid; grid-template-columns: auto auto 1fr auto; gap: 10px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--borde); font-size: .88rem; animation: aparecer .35s ease-out; }
+  .bitacora time { font-variant-numeric: tabular-nums; color: var(--suave); font-size: .8rem; }
+  .bitacora .quien { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; white-space: nowrap; }
+  .bitacora .quien i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .bitacora .txt-b { overflow-wrap: anywhere; }
+  .etiqueta-r { font-size: .72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .etiqueta-r.ok { background: var(--ok-fondo); color: var(--ok); }
+  .etiqueta-r.conflicto { background: var(--alerta-fondo); color: var(--alerta); }
+  .etiqueta-r.error { background: var(--error-fondo); color: var(--error); }
+  .etiqueta-r.nada { background: #f1ebe8; color: var(--suave); }
+  .vacio { color: var(--suave); padding: 10px 0; margin: 0; }
+  @media (max-width: 640px) {
+    .bitacora li { grid-template-columns: auto 1fr auto; }
+    .bitacora li .txt-b { grid-column: 1 / -1; }
+    .tarjetas { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ---------- Animaciones ---------- */
+  @keyframes fluir { to { stroke-dashoffset: -38; } }
+  @keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes latido { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  @keyframes parpadear { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  @keyframes parpadeo { to { opacity: .25; } }
+  @keyframes pulso-luz { 0%, 100% { box-shadow: 0 0 0 0 #e0a40066; } 50% { box-shadow: 0 0 0 8px #e0a40000; } }
+  @keyframes foco-auto { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  @keyframes escanear { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
+  @keyframes escanear-icono { from { transform: translateX(-3px) rotate(-8deg); } to { transform: translateX(3px) rotate(8deg); } }
+  @keyframes inclinar { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+  @keyframes pensar { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  @keyframes brincar { from { transform: translateY(2px); } to { transform: translateY(-4px); } }
+  @keyframes sacudir { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @keyframes llenar { to { transform: scaleX(1); } }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @keyframes brillo-base { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .3; } }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @keyframes brillo-ok { 0% { box-shadow: 0 0 0 0 #1b7f3b66; } 100% { box-shadow: 0 0 0 14px #1b7f3b00; } }
+  @keyframes brillo-conflicto { 0% { box-shadow: 0 0 0 0 #b4530988; } 100% { box-shadow: 0 0 0 14px #b4530900; } }
+  @keyframes brillo-error { 0% { box-shadow: 0 0 0 0 #b3170f88; } 100% { box-shadow: 0 0 0 14px #b3170f00; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="barra">
+    <div class="marca"><b>OTZO</b><span>Centro de bots</span><small><span class="n-bots">100</span> clientes · API REST · 3 clústeres de MongoDB · PostgreSQL</small></div>
+    <nav aria-label="Secciones">
+      <a href="/" data-vista="panel" aria-current="page">Panel de bots</a>
+      <a href="/dashboard" data-vista="dashboard">Dashboard</a>
+      <a href="/movimientos" data-vista="movimientos">Movimientos</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="panel aviso" id="aviso-api" hidden>
+    <h2>No hay conexión con la API de Otzo</h2>
+    <p>Los bots son clientes de la API REST y sin ella no pueden trabajar. Arráncala con <b>Iniciar bots</b> (en la carpeta <code>otzo-vm</code>) o con <code>python iniciar_api.py</code> en <code>sistema-distribuido</code>. Dirección que se está usando: <code id="aviso-api-url"></code></p>
+  </section>
+
+  <section class="panel">
+    <div class="fila-estado">
+      <div class="grupo-f">
+        <span class="chip" id="chip-api"><span class="punto"></span><span id="txt-api">Conectando con la API…</span></span>
+        <span class="chip" id="chip-usuarios">Usuarios activos: —</span>
+        <span class="chip" id="chip-clusters">Clústeres en uso: —</span>
+        <span class="chip" id="chip-sync"><span class="punto"></span><span id="txt-sync">Sincronización: —</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PANEL DE BOTS ===================== -->
+  <div id="vista-panel">
+    <section class="panel todos">
+      <div class="cabeza-seccion">
+        <div>
+          <h2>Activar los <span class="n-bots">100</span> bots</h2>
+          <p class="nota" style="margin:0">Cada bot encendido cuenta como un usuario activo. La API los reparte sola: <span class="txt-rangos">usuarios 1 a 20 al Clúster #1, 21 a 40 al #2, 41 a 60 al #3, 61 a 80 al #4 y 81 a 100 al #5</span>. Al encenderlos en grupo, cada uno arranca unos segundos después que el anterior.</p>
+        </div>
+        <div class="grupo-f">
+          <button type="button" class="btn" data-ejecutar="todos">Ejecutar los <span class="n-bots">100</span> una vez</button>
+          <span class="auto grande"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="todos" aria-labelledby="lbl-todos"><span class="perilla"></span></button><span id="lbl-todos">Activar los <span class="n-bots">100</span> bots</span></span>
+        </div>
+      </div>
+      <div class="grupos">
+        <span class="etiqueta">Por clúster:</span>
+        <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="grupo/1" aria-labelledby="lbl-g1"><span class="perilla"></span></button><span id="lbl-g1">Bots 1 a 20</span></span>
+        <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="grupo/2" aria-labelledby="lbl-g2"><span class="perilla"></span></button><span id="lbl-g2">Bots 21 a 40</span></span>
+        <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="grupo/3" aria-labelledby="lbl-g3"><span class="perilla"></span></button><span id="lbl-g3">Bots 41 a 60</span></span>
+        <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="grupo/4" aria-labelledby="lbl-g4"><span class="perilla"></span></button><span id="lbl-g4">Bots 61 a 80</span></span>
+        <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="grupo/5" aria-labelledby="lbl-g5"><span class="perilla"></span></button><span id="lbl-g5">Bots 81 a 100</span></span>
+      </div>
+    </section>
+
+    <!-- Aqui se muestra el diagrama de flujo mientras esta abierta esta pestana. -->
+    <div class="hueco" id="hueco-flujo-panel"></div>
+
+    <section class="panel">
+      <h2>Clústeres de MongoDB <small>escalamiento dinámico</small></h2>
+      <p class="nota">Tres clústeres de MongoDB Atlas. La API detecta cuántos usuarios hay activos y redirige las operaciones de cada uno al clúster que le toca. Un clúster sin usuarios queda en espera.</p>
+      <div class="clusteres" id="clusteres"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Los <span class="n-bots">100</span> bots <small>cada uno es un cliente de la API REST</small></h2>
+      <p class="nota">Pulsa un bot para ver lo que está haciendo y manejarlo solo a él. «Ejecutar una vez» hace un ciclo y se detiene; «Automático» repite ciclos (con 3 a 5 segundos de pausa) hasta que lo apagues. De cada 10 bots, uno es Cajero (C), uno Almacén (A), uno Supervisor (S) y siete son Multitarea (M). En cada clúster trabaja <b>un bot a la vez</b>: los demás esperan su turno en la cola de su clúster, en orden de llegada, así nunca se pisan.</p>
+      <p class="leyenda-bots" aria-hidden="true">
+        <span><i></i>apagado</span>
+        <span><i style="background:var(--ok)"></i>automático</span>
+        <span><i style="background:var(--amarillo)"></i>trabajando (uno por clúster a la vez)</span>
+        <span><i style="background:#9aa7b4"></i>en cola, esperando turno</span>
+        <span>#1 #2 #3: clúster que le asignó la API</span>
+      </p>
+      <div class="tablero">
+        <div id="rejillas"></div>
+        <div class="detalle-bot" id="bot-elegido"><p class="vacio">Elige un bot de la cuadrícula.</p></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Bitácora</h2>
+      <p class="nota">Cada bot manda su propio <code>X-Cliente</code> (<code>bot-1</code> … <code>bot-<span class="n-bots">100</span></code>), así que aparece con ese nombre en la tabla <code>operaciones</code>. Solo eliminan productos creados por bots (código que empieza con 200).</p>
+      <ul class="bitacora" id="bitacora"></ul>
+      <p class="vacio" id="bitacora-vacia">Todavía no hay actividad.</p>
+    </section>
+  </div>
+
+  <!-- ===================== DASHBOARD ===================== -->
+  <div id="vista-dashboard" hidden>
+    <section class="panel">
+      <div class="cabeza-seccion" style="margin-bottom:12px">
+        <div>
+          <h2>Estado de sincronización <small>MongoDB → ETL → PostgreSQL</small></h2>
+          <p class="nota" style="margin:0">El ETL corre solo cada 3 minutos. También puedes lanzarlo a mano.</p>
+        </div>
+        <div class="grupo-f">
+          <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="todos" aria-labelledby="lbl-todos-d"><span class="perilla"></span></button><span id="lbl-todos-d">Activar los <span class="n-bots">100</span> bots</span></span>
+          <button type="button" class="btn amarillo" id="sincronizar">Sincronizar ahora</button>
+        </div>
+      </div>
+      <div class="sync-fila">
+        <div class="semaforo" role="status" aria-live="polite" id="semaforo">
+          <div class="luz sincronizado"><i></i>Sincronizado<small id="luz-sub-ok"></small></div>
+          <div class="luz en_ejecucion"><i></i>En ejecución<small id="luz-sub-run"></small></div>
+          <div class="luz error"><i></i>Error<small id="luz-sub-err"></small></div>
+        </div>
+        <div class="sync-datos">
+          <dl>
+            <dt>Última sincronización</dt><dd id="s-ultima">—</dd>
+            <dt>Próxima</dt><dd id="s-proxima">—</dd>
+            <dt>Pendientes</dt><dd><button type="button" class="enlace" id="ver-pendientes" aria-haspopup="dialog"><span id="s-pendientes">—</span><span class="ver">Ver detalle</span></button></dd>
+            <dt>Última corrida</dt><dd id="s-corrida">—</dd>
+          </dl>
+          <p class="sync-error" id="s-error" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <div class="metricas">
+      <section class="grupo-m mongo">
+        <h2>MongoDB <small>3 clústeres de Atlas</small></h2>
+        <div class="tarjetas">
+          <div class="tarjeta"><span>Documentos totales</span><b id="m-docs">—</b><small id="m-docs-sub"></small></div>
+          <div class="tarjeta"><span>Documentos sincronizados</span><b id="m-sinc">—</b><small id="m-sinc-sub"></small></div>
+          <div class="tarjeta"><span>Clústeres activos</span><b id="m-clusters">—</b><small id="m-clusters-sub"></small></div>
+          <div class="tarjeta"><span>Usuarios conectados</span><b id="m-usuarios">—</b><small id="m-usuarios-sub"></small></div>
+        </div>
+      </section>
+      <section class="grupo-m pg">
+        <h2>PostgreSQL <small id="pg-base">Neon</small></h2>
+        <div class="tarjetas">
+          <div class="tarjeta"><span>Registros totales</span><b id="p-registros">—</b><small id="p-registros-sub"></small></div>
+          <div class="tarjeta"><span>Tablas sincronizadas</span><b id="p-tablas">—</b><small id="p-tablas-sub"></small></div>
+          <div class="tarjeta" id="t-errores"><span>Errores de carga</span><b id="p-errores">—</b><small id="p-errores-sub"></small></div>
+          <div class="tarjeta"><span>Última sincronización</span><b class="texto" id="p-ultima">—</b><small id="p-ultima-sub"></small></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Un solo diagrama: se muda al hueco de la pestana que este abierta (ver mostrar()). -->
+    <div class="hueco" id="hueco-flujo-dashboard">
+    <section class="panel" id="seccion-flujo">
+      <h2>Flujo de datos <small>Bot → API → MongoDB → ETL → PostgreSQL</small></h2>
+      <p class="nota">A la izquierda, los bots en cinco bloques; cada círculo es un bot y se rellena mientras trabaja. Cada punto que viaja es una operación: los rellenos son escrituras (INSERT, UPDATE, DELETE) que van del bot al clúster; los huecos son lecturas (READ) que regresan al bot. Cuando corre el ETL, los datos pasan de los clústeres a las dos bases de PostgreSQL: la principal y su respaldo espejo. La que atiende las consultas brilla en verde; si la principal se cae, la conexión pasa al respaldo y, cuando vuelve, se pone al día antes de recibir consultas otra vez.</p>
+      <div class="flujo">
+        <svg viewBox="0 0 1100 660" role="img" aria-label="Flujo de datos: los bots llaman a la API, la API escribe en uno de los cinco clústeres de MongoDB, el ETL lee de los cinco y carga en PostgreSQL">
+          <text class="txt titulo-col" x="18" y="16">BOTS</text>
+          <text class="txt titulo-col" x="365" y="16" text-anchor="middle">API</text>
+          <text class="txt titulo-col" x="630" y="16" text-anchor="middle">MONGODB</text>
+          <text class="txt titulo-col" x="850" y="16" text-anchor="middle">ETL</text>
+          <text class="txt titulo-col" x="1020" y="16" text-anchor="middle">POSTGRESQL</text>
+
+          <g id="rutas">
+            <path class="ruta a-etl" id="fp-principal" d="M896 338 C 930 338, 930 262, 963 262"/>
+            <path class="ruta a-etl" id="fp-respaldo" d="M896 338 C 930 338, 930 422, 963 422"/>
+            <path class="ruta cambio-pg" id="cambio-pg" d="M1020 302 L1020 382"/>
+          </g>
+          <g id="capa-paquetes"></g>
+          <g id="nodos-bot"></g>
+
+          <g transform="translate(0 98)">
+          <g id="nodo-api">
+            <rect class="caja-nodo" x="300" y="180" width="130" height="120" rx="14" style="stroke:#e2231a"/>
+            <text class="txt" x="365" y="218" text-anchor="middle" font-size="19" font-weight="800">API REST</text>
+            <text class="txt suave" x="365" y="238" text-anchor="middle" font-size="11.5">Python + Flask</text>
+            <text class="txt suave" x="365" y="262" text-anchor="middle" font-size="11.5">usuarios activos</text>
+            <text class="txt" x="365" y="286" text-anchor="middle" font-size="20" font-weight="800" id="svg-usuarios">—</text>
+          </g>
+
+          </g>
+          <g id="nodos-cl"></g>
+
+          <g transform="translate(0 98)">
+          <g id="nodo-etl">
+            <circle class="caja-nodo" cx="850" cy="240" r="46"/>
+            <g id="engrane" fill="none" stroke="#6f5f5c" stroke-width="4" stroke-linecap="round">
+              <circle cx="850" cy="226" r="9"/>
+              <path d="M850 211v-5M850 246v-5M835 226h-5M870 226h-5M839.4 215.4l-3.5-3.5M864.1 240.1l-3.5-3.5M839.4 236.6l-3.5 3.5M864.1 211.9l-3.5 3.5"/>
+            </g>
+            <text class="txt" x="850" y="262" text-anchor="middle" font-size="15" font-weight="800">ETL</text>
+            <text class="txt suave" x="850" y="276" text-anchor="middle" font-size="10">cada 3 min</text>
+          </g>
+          <text class="txt" x="850" y="308" text-anchor="middle" font-size="12" font-weight="700" id="svg-proxima"></text>
+
+          </g>
+
+          <g id="nodo-pg">
+          <g class="base-pg" id="base-pg-principal">
+            <rect class="marco" x="955" y="210" width="130" height="104" rx="16"/>
+            <ellipse class="fondo" cx="1020" cy="297" rx="56" ry="13"/>
+            <rect class="cuerpo" x="964" y="227" width="112" height="70"/>
+            <ellipse class="tapa" cx="1020" cy="227" rx="56" ry="13"/>
+            <text class="txt" x="1020" y="264" text-anchor="middle" font-size="14" font-weight="800" style="fill:#fff">Principal</text>
+            <text class="txt" x="1020" y="279" text-anchor="middle" font-size="10.5" style="fill:#dfe7ef">PostgreSQL · Neon</text>
+            <path class="equis" d="M995 242l50 40M1045 242l-50 40"/>
+          </g>
+          <text class="estado-pg" x="1020" y="200" text-anchor="middle" id="estado-pg-principal">—</text>
+          <g class="base-pg" id="base-pg-respaldo">
+            <rect class="marco" x="955" y="370" width="130" height="104" rx="16"/>
+            <ellipse class="fondo" cx="1020" cy="457" rx="56" ry="13"/>
+            <rect class="cuerpo" x="964" y="387" width="112" height="70"/>
+            <ellipse class="tapa" cx="1020" cy="387" rx="56" ry="13"/>
+            <text class="txt" x="1020" y="424" text-anchor="middle" font-size="14" font-weight="800" style="fill:#fff">Respaldo</text>
+            <text class="txt" x="1020" y="439" text-anchor="middle" font-size="10.5" style="fill:#dfe7ef">PostgreSQL · Neon</text>
+            <path class="equis" d="M995 402l50 40M1045 402l-50 40"/>
+          </g>
+          <text class="estado-pg" x="1020" y="490" text-anchor="middle" id="estado-pg-respaldo">—</text>
+          </g>
+          <text class="txt" x="1020" y="522" text-anchor="middle" font-size="18" font-weight="800" id="svg-registros">—</text>
+          <text class="txt suave" x="1020" y="538" text-anchor="middle" font-size="11">registros</text>
+          <text class="txt" x="1020" y="562" text-anchor="middle" font-size="13" font-weight="800" id="svg-pendientes"></text>
+        </svg>
+      </div>
+    </section>
+    </div>
+
+    <section class="panel" id="seccion-transformacion">
+      <div class="cabeza-seccion">
+        <div style="flex:1 1 420px;min-width:0">
+          <h2>Transformación del ETL <small>de un documento JSON a tablas relacionales</small></h2>
+          <p class="nota" style="margin:0">Una venta real ya sincronizada. Pulsa un dato del JSON para ver a qué tabla fue a dar, o reproduce la animación.</p>
+        </div>
+        <div class="grupo-f">
+          <button type="button" class="btn" id="tr-otro">Otro ejemplo</button>
+          <button type="button" class="btn primario" id="tr-reproducir">▶ Reproducir animación</button>
+        </div>
+      </div>
+      <div class="tr-pasos" aria-hidden="true">
+        <span class="tr-paso" data-paso="1"><b>1</b>Extraer</span>
+        <span class="tr-paso" data-paso="2"><b>2</b>Transformar</span>
+        <span class="tr-paso" data-paso="3"><b>3</b>Cargar</span>
+      </div>
+      <div class="tr-explica" id="tr-explica" role="status" aria-live="polite"></div>
+      <div class="tr-lienzo" id="tr-lienzo" hidden>
+        <div class="tr-col">
+          <h3><span class="sello mongo">MONGODB</span><span id="tr-origen">Documento de ventas</span></h3>
+          <pre class="json" id="tr-json" aria-label="Documento JSON de la venta"></pre>
+        </div>
+        <div class="tr-col fija">
+          <h3><span class="sello pg">POSTGRESQL</span>Filas que generó <small>en el ejemplo del proyecto: clientes, pedidos y detalle_pedido</small></h3>
+          <div class="tablas-pg" id="tr-tablas"></div>
+        </div>
+      </div>
+      <p class="vacio" id="tr-vacio">Cargando un ejemplo…</p>
+      <p class="tr-leyenda" aria-hidden="true">
+        <span><i style="--c:#7b3fb3"></i>va a clientes</span>
+        <span><i style="--c:#1f6fd1"></i>va a ventas</span>
+        <span><i style="--c:#c2570a"></i>va a venta_detalle</span>
+        <span><i class="hueco"></i>no se copia</span>
+        <span><em>cursiva</em>: lo agrega el ETL o PostgreSQL</span>
+      </p>
+    </section>
+
+    <section class="panel" id="seccion-historial">
+      <div class="cabeza-seccion" style="margin-bottom:12px">
+        <div style="flex:1 1 420px;min-width:0">
+          <h2>Historial de sincronizaciones <small>agrupado por hora</small></h2>
+          <p class="nota" style="margin:0">Cada sección reúne las corridas del ETL de esa hora. Ábrela para ver cada corrida y lo que copió de cada clúster.</p>
+        </div>
+        <div class="grupo-f">
+          <span class="etiqueta" id="lbl-periodo">Periodo</span>
+          <div class="segmentado" role="group" aria-labelledby="lbl-periodo" id="hist-periodo">
+            <button type="button" data-horas="6" aria-pressed="false">6 horas</button>
+            <button type="button" data-horas="24" aria-pressed="true">24 horas</button>
+            <button type="button" data-horas="168" aria-pressed="false">7 días</button>
+          </div>
+        </div>
+      </div>
+      <div class="horas" id="historial"></div>
+      <p class="vacio" id="historial-vacio">Cargando el historial…</p>
+    </section>
+
+    <section class="panel">
+      <h2>Bots <small>operaciones CRUD que ha generado cada uno</small></h2>
+      <p class="nota">Total: <b id="crud-total">0</b> operaciones · <span style="color:var(--read);font-weight:800">READ <span id="tot-READ">0</span></span> · <span style="color:var(--insert);font-weight:800">INSERT <span id="tot-INSERT">0</span></span> · <span style="color:var(--update);font-weight:800">UPDATE <span id="tot-UPDATE">0</span></span> · <span style="color:var(--delete);font-weight:800">DELETE <span id="tot-DELETE">0</span></span></p>
+      <div class="minis" id="minis"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Actividad reciente</h2>
+      <ul class="bitacora corta" id="actividad"></ul>
+      <p class="vacio" id="actividad-vacia">Todavía no hay actividad.</p>
+    </section>
+  </div>
+
+  <!-- ===================== MOVIMIENTOS ===================== -->
+  <div id="vista-movimientos" hidden>
+    <section class="panel">
+      <h2>Movimientos por clúster <small>qué registro quedó en qué clúster</small></h2>
+      <p class="nota" style="margin:0">Cada clúster de MongoDB guarda sus documentos por separado: lo que hace un bot queda solo en el clúster que le tocó. Aquí se ven los últimos movimientos de los cinco clústeres, con el identificador de cada documento para buscarlo en Atlas y saber si ya está en PostgreSQL.</p>
+      <div class="mov-mandos">
+        <label class="mov-buscar"><span aria-hidden="true">🔍</span><input type="search" id="mov-q" placeholder="Buscar por identificador, folio, bot (bot-4), producto o sucursal" aria-label="Buscar movimientos"></label>
+        <div class="segmentado" role="group" aria-label="Tipo de documento" id="mov-tipo">
+          <button type="button" data-tipo="todo" aria-pressed="true">Todo</button>
+          <button type="button" data-tipo="venta" aria-pressed="false">Ventas</button>
+          <button type="button" data-tipo="operacion" aria-pressed="false">Operaciones</button>
+          <button type="button" data-tipo="producto" aria-pressed="false">Productos</button>
+        </div>
+        <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="true" id="mov-auto" aria-labelledby="lbl-mov-auto"><span class="perilla"></span></button><span id="lbl-mov-auto">Actualizar solo</span></span>
+        <button type="button" class="btn" id="mov-actualizar">Actualizar</button>
+      </div>
+      <div class="mov-resumen" id="mov-resumen"></div>
+      <p class="nota" id="mov-estado" style="margin:0 0 8px"></p>
+      <div class="mov-tabla">
+        <table class="mov">
+          <thead><tr><th>Hora</th><th>Clúster</th><th>Colección</th><th>Movimiento</th><th>Operación</th><th>Bot</th><th>Identificador (_id)</th><th>En PostgreSQL</th></tr></thead>
+          <tbody id="mov-filas"></tbody>
+        </table>
+      </div>
+      <p class="vacio" id="mov-vacio" hidden></p>
+      <nav class="mov-paginas" id="mov-paginas" aria-label="Páginas de movimientos" hidden>
+        <button type="button" class="btn" id="mov-primera" aria-label="Primera página">«</button>
+        <button type="button" class="btn" id="mov-anterior">‹ Anterior</button>
+        <span id="mov-pagina" aria-live="polite"></span>
+        <button type="button" class="btn" id="mov-siguiente">Siguiente ›</button>
+        <button type="button" class="btn" id="mov-ultima" aria-label="Última página">»</button>
+      </nav>
+      <div class="ayuda-atlas">
+        <p><b>Cómo encontrar un documento en MongoDB Atlas</b></p>
+        <p>Pulsa «Copiar» en el renglón. En Atlas entra al proyecto del clúster que indica la tabla, abre Data Explorer, elige la base <code>sistema</code> y la colección de la columna «Colección», y pega lo copiado en el campo Filter. Se copia así: <code>{ _id: ObjectId("…") }</code>.</p>
+        <p>Atlas guarda y muestra las fechas en UTC, 5 horas adelante de Cancún. La hora de Cancún viene en el campo <code>fechaLocal</code> (en productos, <code>actualizadoLocal</code>). Si Atlas muestra primero lo más viejo, en el engrane de Data Explorer pon «Default Sort for Query Bar» en <code>_id: -1</code>.</p>
+        <p>Pulsa una tarjeta de clúster para ver solo sus movimientos. Pulsa otra vez para ver los cinco.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ===================== PENDIENTES POR SINCRONIZAR (modal) ===================== -->
+<dialog class="modal" id="dlg-pendientes" aria-labelledby="dlg-pend-titulo">
+  <div class="modal-cabeza">
+    <div>
+      <h2 id="dlg-pend-titulo">Pendientes por sincronizar</h2>
+      <p id="dlg-pend-sub">Consultando la API de Otzo…</p>
+    </div>
+    <button type="button" class="modal-cerrar" id="dlg-pend-cerrar" aria-label="Cerrar">✕</button>
+  </div>
+  <div class="modal-resumen" id="dlg-pend-resumen"></div>
+  <div class="modal-filtros">
+    <span class="etiqueta" id="lbl-f-doc">Mostrar</span>
+    <div class="segmentado" role="group" aria-labelledby="lbl-f-doc" id="f-doc">
+      <button type="button" data-doc="todo" aria-pressed="true">Todo</button>
+      <button type="button" data-doc="venta" aria-pressed="false">Ventas</button>
+      <button type="button" data-doc="operacion" aria-pressed="false">Operaciones</button>
+      <button type="button" data-doc="producto" aria-pressed="false">Productos</button>
+    </div>
+    <span class="etiqueta" id="lbl-f-cl">Clúster</span>
+    <div class="segmentado" role="group" aria-labelledby="lbl-f-cl" id="f-cl">
+      <button type="button" data-cl="0" aria-pressed="true">Todos</button>
+      <button type="button" data-cl="1" aria-pressed="false">#1</button>
+      <button type="button" data-cl="2" aria-pressed="false">#2</button>
+      <button type="button" data-cl="3" aria-pressed="false">#3</button>
+      <button type="button" data-cl="4" aria-pressed="false">#4</button>
+      <button type="button" data-cl="5" aria-pressed="false">#5</button>
+    </div>
+  </div>
+  <div class="modal-cuerpo">
+    <table class="mov">
+      <thead><tr><th>Hora</th><th>Documento</th><th>Movimiento</th><th>Operación</th><th>Bot que lo hizo</th><th>Guardado en</th></tr></thead>
+      <tbody id="dlg-pend-filas"></tbody>
+    </table>
+    <p class="vacio" id="dlg-pend-vacio" hidden></p>
+  </div>
+  <div class="modal-pie">
+    <p class="nota" id="dlg-pend-pie"></p>
+    <button type="button" class="btn amarillo" id="dlg-pend-sync">Sincronizar ahora</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const NS = 'http://www.w3.org/2000/svg';
+  const bots = {};        // id -> { info, card, mini, nodo, ruta, op }
+  const porCliente = {};  // X-Cliente -> bot
+  const SISTEMA = { nombre: 'Sistema', color: '#6f5f5c' };
+  const CY = [90, 214, 338, 462, 586]; // altura de cada cluster (y de cada bloque de bots)
+  const CENTRO = 338;               // altura de la API, el ETL y PostgreSQL
+  const grupoDe = {};               // id del bot -> grupo (1 a 5)
+  const posicionEnBloque = {};      // id del bot -> lugar dentro de su bloque
+  const INICIAL = { Cajero: 'C', 'Almacén': 'A', Supervisor: 'S', Multitarea: 'M' };
+  let numBots = 0;
+  let capacidadTotal = 100;
+  const MAX_EN_VUELO = 40;          // puntos animados a la vez en el diagrama
+  let enVuelo = 0;
+  const OPS = { READ: 'read', INSERT: 'insert', UPDATE: 'update', DELETE: 'delete' };
+  const COLOR_OP = { READ: '#1f6fd1', INSERT: '#1b7f3b', UPDATE: '#b45309', DELETE: '#b3170f' };
+  let vista = 'panel';
+  let monitor = { conectada: null };
+  let animandoSync = 0;
+  let proxima = null;
+
+  const ICONOS = {
+    leer: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+    pensar: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.8" style="fill:currentColor"/><circle cx="12" cy="12" r="1.8" style="fill:currentColor"/><circle cx="18" cy="12" r="1.8" style="fill:currentColor"/></svg>',
+    ticket: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+    cobrar: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.5-.9-1.4-1.4-2.5-1.4-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.4M12 6.5v11"/></svg>',
+    escribir: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>',
+    verificar: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    conflicto: '<svg viewBox="0 0 24 24"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>',
+    error: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',
+    espera: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  };
+  const ICONO_RESULTADO = { ok: 'verificar', conflicto: 'conflicto', error: 'error', nada: 'espera' };
+  const ETIQUETA = { ok: 'Hecho', conflicto: 'Conflicto', error: 'Error', nada: 'Aviso' };
+  const ESTADO_CL = { activo: 'Activo', en_espera: 'En espera', sin_configurar: 'Sin configurar', error: 'Sin conexión', conectando: 'Conectando…', desconectado: 'Desconectado' };
+
+  const robot = () => `
+      <g class="cara">
+        <line class="antena" x1="40" y1="9" x2="40" y2="18"/>
+        <circle class="foco" cx="40" cy="7" r="5"/>
+        <rect class="oreja" x="5" y="32" width="8" height="16" rx="3"/>
+        <rect class="oreja" x="67" y="32" width="8" height="16" rx="3"/>
+        <rect class="cabeza" x="11" y="18" width="58" height="46" rx="13"/>
+        <rect class="visor" x="19" y="26" width="42" height="21" rx="10"/>
+        <g class="ojos"><circle class="ojo" cx="31" cy="36.5" r="4.5"/><circle class="ojo" cx="49" cy="36.5" r="4.5"/></g>
+        <path class="boca neutra" d="M32 55 H48"/>
+        <path class="boca feliz" d="M30 52.5 Q40 61 50 52.5"/>
+        <path class="boca triste" d="M31 58 Q40 51 49 58"/>
+        <ellipse class="boca sorpresa" cx="40" cy="55" rx="4" ry="4"/>
+      </g>
+      <rect class="cuerpo" x="24" y="66" width="32" height="14" rx="5"/>`;
+  const robotSvg = () => `<svg class="robot" viewBox="0 0 80 84" aria-hidden="true">${robot()}</svg>`;
+  const crudHtml = () => Object.keys(OPS).map((op) => `<span class="op-${OPS[op]}" data-op="${op}">${op}<b>0</b></span>`).join('');
+
+  const num = (n) => Number(n).toLocaleString('es-MX');
+  const fechaHora = (iso) => new Date(iso).toLocaleString('es-MX', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const hora = (iso) => new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  async function post(ruta, cuerpo) {
+    const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo || {}) });
+    const datos = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(datos.error || 'Error ' + r.status);
+    return datos;
+  }
+
+  // ---------- Navegacion entre Panel y Dashboard ----------
+  const RUTAS = { panel: '/', dashboard: '/dashboard', movimientos: '/movimientos' };
+  const TITULOS = { panel: 'Panel de bots · Otzo', dashboard: 'Dashboard · Bots de Otzo', movimientos: 'Movimientos · Bots de Otzo' };
+  const vistaDeRuta = (ruta) => Object.keys(RUTAS).find((k) => RUTAS[k] === ruta) || 'panel';
+  function mostrar(nueva, guardar) {
+    vista = RUTAS[nueva] ? nueva : 'panel';
+    $('#vista-panel').hidden = vista !== 'panel';
+    $('#vista-dashboard').hidden = vista !== 'dashboard';
+    $('#vista-movimientos').hidden = vista !== 'movimientos';
+    // El diagrama de flujo es uno solo y se ve en el panel y en el dashboard.
+    if (vista !== 'movimientos') $(vista === 'dashboard' ? '#hueco-flujo-dashboard' : '#hueco-flujo-panel').append($('#seccion-flujo'));
+    if (window.otzoMovListo) { if (vista === 'movimientos') cargarMov(); relojMov(); }
+    $$('nav a').forEach((a) => { if (a.dataset.vista === vista) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.title = TITULOS[vista];
+    if (guardar) history.pushState({ vista }, '', RUTAS[vista]);
+  }
+  $$('nav a').forEach((a) => { a.onclick = (e) => { e.preventDefault(); mostrar(a.dataset.vista, true); window.scrollTo(0, 0); }; });
+  window.onpopstate = () => mostrar(vistaDeRuta(location.pathname));
+  mostrar(vistaDeRuta(location.pathname));
+
+  // ---------- Construccion ----------
+  function listaPasos(ol, pasos) {
+    ol.replaceChildren();
+    pasos.forEach((nombre, n) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<i class="barra-p"></i><span class="num">${n + 1}</span><span class="nombre"></span>`;
+      $('.nombre', li).textContent = nombre;
+      ol.append(li);
+    });
+  }
+
+  function crearBot(b, i) {
+    // Tarjeta completa (panel)
+    const t = document.createElement('article');
+    t.className = 'bot';
+    t.id = 'bot-' + b.id;
+    t.style.setProperty('--c', b.color);
+    t.dataset.claro = 'false';
+    t.dataset.ocupado = 'false';
+    t.dataset.auto = 'false';
+    t.innerHTML = `
+      <div class="bot-cabeza">
+        <div class="avatar">${robotSvg()}</div>
+        <div>
+          <h3></h3>
+          <span class="papel"></span>
+          <p class="rol"></p>
+          <span class="pastilla">En espera</span><span class="insignia-cl">Sin clúster</span>
+          <div class="cliente"></div>
+        </div>
+      </div>
+      <div class="globo"><span class="icono">${ICONOS.espera}</span><span class="globo-texto">Listo para trabajar.</span></div>
+      <ol class="pasos"></ol>
+      <div class="detalle" hidden></div>
+      <dl class="cifras">
+        <div><dt>Ciclos</dt><dd class="c-ciclos">0</dd></div>
+        <div><dt>Éxitos</dt><dd class="c-exitos">0</dd></div>
+        <div><dt>Conflictos</dt><dd class="c-conflictos">0</dd></div>
+        <div><dt>Errores</dt><dd class="c-errores">0</dd></div>
+      </dl>
+      <div class="crud" aria-label="Operaciones CRUD generadas">${crudHtml()}</div>
+      <div class="mandos">
+        <button type="button" class="btn primario ejecutar">Ejecutar una vez</button>
+        <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" aria-labelledby="lbl-auto-${b.id}"><span class="perilla"></span></button><span id="lbl-auto-${b.id}">Automático</span></span>
+      </div>`;
+    $('h3', t).textContent = b.nombre;
+    $('.papel', t).textContent = b.papel;
+    $('.rol', t).textContent = b.rol;
+    $('.cliente', t).textContent = 'X-Cliente: ' + b.cliente;
+    listaPasos($('.pasos', t), b.pasos);
+    $('.ejecutar', t).onclick = () => post(`/bots/${b.id}/ejecutar`).catch((e) => globo(b.id, 'error', e.message));
+    $('.interruptor', t).onclick = (e) => post(`/bots/${b.id}/auto`, { activo: e.currentTarget.getAttribute('aria-checked') !== 'true' }).catch((err) => globo(b.id, 'error', err.message));
+    // La tarjeta completa solo se muestra para el bot elegido (ver elegirBot).
+
+    // Ficha en la cuadricula (panel)
+    const f = document.createElement('button');
+    f.type = 'button';
+    f.className = 'ficha-bot';
+    f.style.setProperty('--c', b.color);
+    f.dataset.ocupado = 'false';
+    f.dataset.auto = 'false';
+    f.setAttribute('aria-pressed', 'false');
+    f.innerHTML = '<i class="led"></i><span class="cl"></span><b></b><small></small>';
+    $('b', f).textContent = b.n;
+    $('small', f).textContent = INICIAL[b.papel] || 'M';
+    f.title = `${b.nombre} · ${b.papel}`;
+    f.onclick = () => elegirBot(b.id);
+    const g = grupoDe[b.id] || 1;
+    $('#rejilla-' + g).append(f);
+
+    // Miniatura (dashboard)
+    const m = document.createElement('article');
+    m.className = 'mini';
+    m.style.setProperty('--c', b.color);
+    m.dataset.ocupado = 'false';
+    m.dataset.auto = 'false';
+    m.innerHTML = `
+      <div class="mini-cabeza">
+        <div class="avatar">${robotSvg()}</div>
+        <div class="mini-datos">
+          <div class="mini-titulo"><h3></h3><span class="insignia-cl">—</span></div>
+          <small class="mini-texto">En espera</small>
+        </div>
+      </div>
+      <div class="crud">${crudHtml()}</div>`;
+    $('h3', m).textContent = `${b.nombre} · ${b.papel}`;
+    $('#minis').append(m);
+
+    // Circulo del bot dentro de su bloque en el diagrama de flujo
+    const pos = posicionEnBloque[b.id] || 0;
+    const cy = CY[g - 1];
+    const nodo = document.createElementNS(NS, 'circle');
+    nodo.setAttribute('class', 'punto-bot');
+    nodo.setAttribute('cx', 32 + (pos % 9) * 19);
+    nodo.setAttribute('cy', cy - 20 + Math.floor(pos / 9) * 17);
+    nodo.setAttribute('r', 6.5);
+    nodo.style.setProperty('--c', b.color);
+    const titulo = document.createElementNS(NS, 'title');
+    titulo.textContent = `${b.nombre} · ${b.papel}`;
+    nodo.append(titulo);
+    $('#bloque-bots-' + g).append(nodo);
+
+    bots[b.id] = { info: b, card: t, ficha: f, mini: m, nodo, grupo: g };
+    porCliente[b.cliente] = bots[b.id];
+  }
+
+  // Los bots se dibujan en cinco bloques (uno por grupo: 1-20, 21-40, ..., 81-100),
+  // cada uno con su ruta hacia la API. Se arma con los grupos que manda el servidor.
+  function crearBloques(grupos) {
+    if ($('#rejillas').children.length) return;
+    grupos.forEach((ids, i) => {
+      const g = i + 1;
+      ids.forEach((id, pos) => { grupoDe[id] = g; posicionEnBloque[id] = pos; });
+      const rango = ids.length ? `Bots ${ids[0].slice(1)} a ${ids[ids.length - 1].slice(1)}` : 'Sin bots';
+
+      const sec = document.createElement('div');
+      sec.className = 'bloque-bots';
+      sec.innerHTML = `<h3></h3><div class="rejilla" id="rejilla-${g}"></div>`;
+      $('h3', sec).textContent = `${rango} · encendidos primero, llenan el Clúster #${g}`;
+      $('#rejillas').append(sec);
+      const lbl = $('#lbl-g' + g);
+      if (lbl) lbl.textContent = rango;
+
+      const cy = CY[i];
+      const ruta = document.createElementNS(NS, 'path');
+      ruta.setAttribute('class', 'ruta de-bot asignada');
+      ruta.id = 'fb-g' + g;
+      ruta.setAttribute('d', `M214 ${cy} C 260 ${cy}, 260 ${CENTRO}, 300 ${CENTRO}`);
+      ruta.style.setProperty('--c', '#9a8b87');
+      $('#rutas').prepend(ruta);
+
+      const bloque = document.createElementNS(NS, 'g');
+      bloque.id = 'bloque-bots-' + g;
+      bloque.innerHTML = `<rect class="caja-nodo" x="14" y="${cy - 58}" width="200" height="116" rx="14"/>
+        <text class="txt" x="26" y="${cy - 37}" font-size="13" font-weight="800"></text>
+        <text class="txt suave" x="202" y="${cy - 37}" font-size="11" text-anchor="end" id="svg-bloque-n-${g}">0 activos</text>`;
+      bloque.querySelector('text').textContent = rango;
+      $('#nodos-bot').append(bloque);
+    });
+  }
+
+  function crearClusters() {
+    if ($('#clusteres').children.length) return;
+    for (let k = 1; k <= CY.length; k++) {
+      const a = document.createElement('article');
+      a.className = 'cluster';
+      a.id = 'cl-' + k;
+      a.dataset.estado = 'desconectado';
+      a.innerHTML = `
+        <div class="cluster-cabeza"><h3>Cluster Mongo #${k}</h3><span class="estado-cl">—</span></div>
+        <p class="meta"><span class="host">—</span> · usuarios <span class="rango">—</span></p>
+        <div class="ocupacion"><span>Lugares ocupados</span><b class="n-ocupados">0 / —</b></div>
+        <div class="barra-oc"><i></i></div>
+        <div class="lugares"></div>
+        <p class="extra" hidden></p>
+        <p class="cifras-cl"><b class="n-pet">0</b> peticiones · <b class="n-docs">0</b> documentos · <b class="n-pend">0</b> pendientes</p>
+        <p class="error-cl" hidden></p>`;
+      $('#clusteres').append(a);
+
+      const cy = CY[k - 1];
+      // Rutas API -> cluster y cluster -> ETL
+      const haciaCluster = document.createElementNS(NS, 'path');
+      haciaCluster.setAttribute('class', 'ruta a-cluster');
+      haciaCluster.id = 'fa-' + k;
+      haciaCluster.setAttribute('d', `M430 ${CENTRO} C 485 ${CENTRO}, 485 ${cy}, 540 ${cy}`);
+      const haciaEtl = document.createElementNS(NS, 'path');
+      haciaEtl.setAttribute('class', 'ruta a-etl');
+      haciaEtl.id = 'fe-' + k;
+      haciaEtl.setAttribute('d', `M720 ${cy} C 765 ${cy}, 765 ${CENTRO}, 804 ${CENTRO}`);
+      $('#fp-principal').before(haciaCluster, haciaEtl);
+
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'nodo-cl');
+      g.id = 'svg-cl-' + k;
+      g.dataset.estado = 'desconectado';
+      g.innerHTML = `<rect class="caja-nodo" x="540" y="${cy - 52}" width="180" height="104" rx="14"/>
+        <text class="txt" x="556" y="${cy - 26}" font-size="14.5" font-weight="800">Cluster Mongo #${k}</text>
+        <text class="txt suave" x="556" y="${cy - 9}" font-size="11" id="svg-cl-estado-${k}">—</text>
+        <rect class="ocupa-svg" x="556" y="${cy + 10}" width="100" height="14" rx="7"/>
+        <rect class="ocupa-svg-lleno" id="svg-cl-barra-${k}" x="556" y="${cy + 10}" width="0" height="14" rx="7"/>
+        <text class="txt" x="706" y="${cy + 22}" font-size="13" font-weight="800" text-anchor="end" id="svg-cl-n-${k}">0/—</text>
+        <text class="txt suave" x="556" y="${cy + 44}" font-size="10.5" id="svg-cl-docs-${k}"></text>`;
+      $('#nodos-cl').append(g);
+    }
+  }
+
+  // Muestra la tarjeta completa de un bot junto a la cuadricula.
+  let elegido = null;
+  function elegirBot(id) {
+    const b = bots[id];
+    if (!b) return;
+    if (elegido && bots[elegido]) bots[elegido].ficha.setAttribute('aria-pressed', 'false');
+    elegido = id;
+    b.ficha.setAttribute('aria-pressed', 'true');
+    $('#bot-elegido').replaceChildren(b.card);
+  }
+
+  // ---------- Actualizaciones de los bots ----------
+  function globo(id, accion, texto) {
+    const b = bots[id];
+    if (!b) return;
+    $('.icono', b.card).innerHTML = ICONOS[accion] || ICONOS.espera;
+    $('.globo-texto', b.card).textContent = texto;
+    $('.mini-texto', b.mini).textContent = texto;
+  }
+
+  function aplicarEstado(ev) {
+    const b = bots[ev.bot];
+    if (!b) return;
+    for (const el of [b.card, b.mini]) {
+      el.dataset.ocupado = ev.ocupado;
+      el.dataset.auto = ev.auto;
+      const ins = $('.insignia-cl', el);
+      ins.className = 'insignia-cl' + (ev.cluster ? ' c' + ev.cluster : '');
+      ins.textContent = ev.cluster ? 'Clúster #' + ev.cluster : (el === b.card ? 'Sin clúster' : '—');
+    }
+    // En cola: esperando su turno en la cola de su clúster (trabaja un bot a la vez por clúster).
+    const enCola = ev.enCola ? `en cola del clúster${ev.cluster ? ' #' + ev.cluster : ''}` : '';
+    $('.pastilla', b.card).textContent =
+      ev.auto ? (ev.ocupado ? 'Automático · trabajando' : enCola ? 'Automático · ' + enCola : 'Automático · pausa entre ciclos')
+      : ev.terminando ? 'Terminando el ciclo…'
+      : ev.ocupado ? 'Trabajando (una vez)' : enCola ? 'Una vez · ' + enCola : 'En espera';
+    if (enCola) $('.mini-texto', b.mini).textContent = 'Esperando turno en la cola de su clúster';
+    else if (!ev.ocupado && !ev.auto) $('.mini-texto', b.mini).textContent = 'En espera';
+    $('.interruptor', b.card).setAttribute('aria-checked', ev.auto);
+    const btn = $('.ejecutar', b.card);
+    btn.disabled = ev.ocupado || ev.auto || !!ev.enCola;
+    btn.title = ev.auto ? 'Apaga el modo automático para ejecutarlo a mano.' : '';
+    const f = b.ficha;
+    f.dataset.ocupado = ev.ocupado;
+    f.dataset.enCola = !!ev.enCola;
+    f.dataset.auto = ev.auto;
+    const cl = $('.cl', f);
+    cl.className = 'cl' + (ev.cluster ? ' c' + ev.cluster : '');
+    cl.textContent = ev.cluster ? '#' + ev.cluster : '';
+    f.title = `${b.info.nombre} · ${b.info.papel}${ev.cluster ? ' · Clúster #' + ev.cluster : ''}${ev.auto ? ' · automático' : ''}`;
+    b.nodo.classList.toggle('trabajando', !!ev.ocupado);
+    b.nodo.classList.toggle('asignado', !!ev.cluster);
+    b.info.auto = ev.auto;
+    b.info.cluster = ev.cluster;
+    b.info.ocupado = ev.ocupado;
+    pedirSwitches();
+  }
+
+  // Switches de grupo y contadores de cada bloque: una vez por cuadro, no por evento.
+  let switchesPendientes = false;
+  function pedirSwitches() {
+    if (switchesPendientes) return;
+    switchesPendientes = true;
+    requestAnimationFrame(() => {
+      switchesPendientes = false;
+      const todos = Object.values(bots);
+      $$('[data-auto="todos"]').forEach((s) => s.setAttribute('aria-checked', todos.length > 0 && todos.every((x) => x.info.auto)));
+      CY.forEach((_, i) => {
+        const g = i + 1;
+        const grupo = todos.filter((x) => x.grupo === g);
+        const sw = $(`[data-auto="grupo/${g}"]`);
+        if (sw) sw.setAttribute('aria-checked', grupo.length > 0 && grupo.every((x) => x.info.auto));
+        const n = $('#svg-bloque-n-' + g);
+        if (n) n.textContent = `${grupo.filter((x) => x.info.auto || x.info.ocupado).length} activos`;
+      });
+    });
+  }
+
+  function pintarStats(id, s) {
+    const b = bots[id];
+    if (!b || !s) return;
+    for (const k of ['ciclos', 'exitos', 'conflictos', 'errores']) {
+      const el = $('.c-' + k, b.card);
+      if (el.textContent !== String(s[k])) {
+        el.textContent = s[k];
+        if (b.card.isConnected) { el.classList.remove('cambio'); void el.offsetWidth; el.classList.add('cambio'); }
+      }
+    }
+  }
+
+  function pintarCrud(id, crud, op) {
+    const b = bots[id];
+    if (!b || !crud) return;
+    for (const el of [b.card, b.mini]) {
+      for (const s of $$('.crud span', el)) {
+        $('b', s).textContent = crud[s.dataset.op];
+        if (op && s.dataset.op === op) {
+          s.classList.add('encendida');
+          clearTimeout(s._t);
+          s._t = setTimeout(() => s.classList.remove('encendida'), 900);
+        }
+      }
+    }
+  }
+
+  function pintarTotales(t) {
+    if (!t) return;
+    let total = 0;
+    for (const op of Object.keys(OPS)) { $('#tot-' + op).textContent = num(t[op]); total += t[op]; }
+    $('#crud-total').textContent = num(total);
+  }
+
+  // Reinicia la animacion de brillo. Sin forzar el acomodo de la pagina (con
+  // 100 bots seria muy costoso): se quita la clase y se pone en el siguiente cuadro.
+  function destello(t, tipo) {
+    t.classList.remove('flash-ok', 'flash-conflicto', 'flash-error');
+    if (tipo === 'nada' || !t.isConnected) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('flash-' + tipo)));
+  }
+
+  function paso(ev) {
+    const b = bots[ev.bot];
+    if (!b) return;
+    const t = b.card;
+    t.dataset.accion = ev.accion;
+    b.mini.dataset.accion = ev.accion;
+    delete t.dataset.resultado;
+    delete b.mini.dataset.resultado;
+    delete b.ficha.dataset.resultado;
+    globo(ev.bot, ev.accion, ev.texto);
+    if (ev.accion === 'conflicto') destello(t, 'conflicto');
+    const lis = $$('.pasos li', t);
+    if (ev.indice === 0) $('.detalle', t).hidden = true;
+    lis.forEach((li, n) => {
+      li.classList.remove('activo', 'conflicto', 'fallo');
+      li.classList.toggle('hecho', n < ev.indice);
+    });
+    const li = lis[ev.indice];
+    if (!li) return;
+    if (t.isConnected) void li.offsetWidth; // reinicia la barra de progreso (solo si se ve)
+    li.classList.add('activo');
+    if (ev.accion === 'conflicto') li.classList.add('conflicto');
+  }
+
+  function resultado(ev, animar = true) {
+    const b = bots[ev.bot];
+    if (!b) return;
+    const t = b.card;
+    delete t.dataset.accion;
+    delete b.mini.dataset.accion;
+    t.dataset.resultado = ev.resultado;
+    b.mini.dataset.resultado = ev.resultado;
+    b.ficha.dataset.resultado = ev.resultado;
+    globo(ev.bot, ICONO_RESULTADO[ev.resultado], ev.texto);
+    $$('.pasos li', t).forEach((li) => {
+      if (ev.resultado === 'ok') { li.classList.remove('activo', 'conflicto', 'fallo'); li.classList.add('hecho'); }
+      else if (li.classList.contains('activo')) { li.classList.remove('activo'); li.classList.add(ev.resultado === 'error' ? 'fallo' : 'conflicto'); }
+    });
+    pintarStats(ev.bot, ev.stats);
+    if (animar) { destello(t, ev.resultado); destello(b.mini, ev.resultado); }
+  }
+
+  // Los bots multitarea cambian de tarea en cada ciclo: se actualizan su etiqueta y sus pasos.
+  function tarea(ev) {
+    const b = bots[ev.bot];
+    if (!b) return;
+    $('.papel', b.card).textContent = `${b.info.papel} · ${ev.nombre}`;
+    listaPasos($('.pasos', b.card), ev.pasos);
+    $('h3', b.mini).textContent = `${b.info.nombre} · ${ev.nombre}`;
+  }
+
+  function detalle(ev) {
+    const b = bots[ev.bot];
+    if (!b) return;
+    const d = $('.detalle', b.card);
+    d.replaceChildren();
+    const ul = document.createElement('ul');
+    for (const l of ev.lineas) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
+    const total = document.createElement('b');
+    total.textContent = 'Total estimado: ' + ev.total;
+    d.append(ul, total);
+    d.hidden = false;
+  }
+
+  // ---------- Animacion del flujo ----------
+  function pulso(el) {
+    // Si ya esta latiendo no se reinicia: con 100 bots llegan muchas operaciones por segundo.
+    if (!el || el.classList.contains('pulso')) return;
+    el.classList.add('pulso');
+    setTimeout(() => el.classList.remove('pulso'), 500);
+  }
+
+  // Mueve un punto por una ruta y avisa cuando llega.
+  function tramo(circulo, idRuta, dur, alReves, color, clase = 'corriendo') {
+    return new Promise((resolver) => {
+      const ruta = document.getElementById(idRuta);
+      if (!ruta) return resolver();
+      if (color) ruta.style.setProperty('--c', color);
+      ruta.classList.add(clase);
+      clearTimeout(ruta._t);
+      ruta._t = setTimeout(() => ruta.classList.remove(clase), dur + 300);
+      circulo.querySelectorAll('animateMotion').forEach((a) => a.remove());
+      const am = document.createElementNS(NS, 'animateMotion');
+      am.setAttribute('dur', dur + 'ms');
+      am.setAttribute('fill', 'freeze');
+      am.setAttribute('begin', 'indefinite');
+      if (alReves) { am.setAttribute('keyPoints', '1;0'); am.setAttribute('keyTimes', '0;1'); am.setAttribute('calcMode', 'linear'); }
+      const mp = document.createElementNS(NS, 'mpath');
+      mp.setAttribute('href', '#' + idRuta);
+      am.append(mp);
+      circulo.append(am);
+      am.beginElement();
+      setTimeout(resolver, dur);
+    });
+  }
+
+  function punto(relleno, borde, r) {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('r', r);
+    c.setAttribute('class', 'paquete');
+    c.setAttribute('fill', relleno);
+    c.setAttribute('stroke', borde);
+    $('#capa-paquetes').append(c);
+    return c;
+  }
+
+  async function paquete(ev) {
+    const b = bots[ev.bot];
+    if (!b) return;
+    // Con 100 bots solo se animan unos cuantos puntos a la vez; los demas solo hacen latir los nodos.
+    const k = ev.cluster || 1;
+    if (document.hidden || vista === 'movimientos' || enVuelo >= MAX_EN_VUELO) {
+      if (!document.hidden) { pulso($('#nodo-api')); pulso($('#svg-cl-' + k)); }
+      return;
+    }
+    enVuelo++;
+    const color = b.info.color;
+    const escribe = ev.op !== 'READ';
+    const mitad = Math.round(ev.dur / 2);
+    const rutaBot = 'fb-g' + b.grupo;
+    const c = punto(escribe ? color : '#ffffff', escribe ? '#ffffff' : color, escribe ? 7 : 5.5);
+    try {
+      if (escribe) {
+        await tramo(c, rutaBot, mitad, false, color);
+        pulso($('#nodo-api'));
+        await tramo(c, 'fa-' + k, mitad, false, color);
+        pulso($('#svg-cl-' + k));
+      } else {
+        await tramo(c, 'fa-' + k, mitad, true, color);
+        pulso($('#nodo-api'));
+        await tramo(c, rutaBot, mitad, true, color);
+      }
+    } finally {
+      c.remove();
+      enVuelo--;
+    }
+  }
+
+  // El ETL: los datos pasan de los clusters a PostgreSQL.
+  async function animarSync(ev) {
+    animandoSync++;
+    pintarSemaforo();
+    $('#nodo-etl').classList.add('girando');
+    const conDatos = (ev.detalle || []).filter((d) => d.resultado === 'OK').map((d) => d.cluster);
+    const origen = conDatos.length ? conDatos : [1];
+    if (!document.hidden) {
+      await Promise.all(origen.flatMap((k) => [0, 1, 2].map(async (i) => {
+        await new Promise((r) => setTimeout(r, i * 260));
+        const c = punto('#e0a400', '#ffffff', 7);
+        await tramo(c, 'fe-' + k, 650, false, null, 'etl-corriendo');
+        c.remove();
+        // El mismo lote llega a las dos bases (las que respondan).
+        await Promise.all(basesQueReciben().map(async (id) => {
+          const copia = punto('#e0a400', '#ffffff', 7);
+          await tramo(copia, 'fp-' + id, 450, false, null, 'etl-corriendo');
+          copia.remove();
+          pulso($('#base-pg-' + id));
+        }));
+      })));
+    } else {
+      await new Promise((r) => setTimeout(r, 1600));
+    }
+    animandoSync--;
+    if (!animandoSync) $('#nodo-etl').classList.remove('girando');
+    pintarSemaforo();
+  }
+
+  // ---------- Las dos bases de Neon ----------
+  const basesPg = { activa: null, estados: {}, conRespaldo: true, reloj: null };
+
+  function basesQueReciben() {
+    const ids = basesPg.conRespaldo ? ['principal', 'respaldo'] : ['principal'];
+    return ids.filter((id) => basesPg.estados[id] !== 'caida');
+  }
+
+  // Un punto verde pasa de una base a la otra: la conexion de la API cambia de base.
+  async function animarCambioDeBase(hacia) {
+    if (document.hidden) return;
+    const c = punto('#1b7f3b', '#ffffff', 9);
+    await tramo(c, 'cambio-pg', 900, hacia === 'principal', '#1b7f3b');
+    c.remove();
+    pulso($('#base-pg-' + hacia));
+  }
+
+  // Mientras la principal se pone al dia, el ETL le manda datos sin parar.
+  function animarPuestaAlDia(encender) {
+    if (!encender) {
+      clearInterval(basesPg.reloj);
+      basesPg.reloj = null;
+      return;
+    }
+    if (basesPg.reloj) return;
+    basesPg.reloj = setInterval(async () => {
+      if (document.hidden || vista === 'movimientos') return;
+      $('#nodo-etl').classList.add('girando');
+      const c = punto('#e0a400', '#ffffff', 7);
+      await tramo(c, 'fp-principal', 600, false, null, 'etl-corriendo');
+      c.remove();
+      pulso($('#base-pg-principal'));
+      if (!basesPg.reloj && !animandoSync) $('#nodo-etl').classList.remove('girando');
+    }, 450);
+  }
+
+  function pintarBasesPg(pg) {
+    const bases = pg.bases || [];
+    basesPg.conRespaldo = bases.some((b) => b.id === 'respaldo');
+    $('#base-pg-respaldo').style.display = basesPg.conRespaldo ? '' : 'none';
+    $('#fp-respaldo').style.display = basesPg.conRespaldo ? '' : 'none';
+    if (!basesPg.conRespaldo) $('#estado-pg-respaldo').textContent = 'sin respaldo';
+    for (const b of bases) {
+      const g = $('#base-pg-' + b.id);
+      const antes = basesPg.estados[b.id];
+      const alDia = b.estado === 'poniendose_al_dia';
+      g.classList.toggle('activa', b.activa);
+      g.classList.toggle('caida', b.estado === 'caida');
+      g.classList.toggle('al-dia', alDia);
+      if (antes && antes !== 'caida' && b.estado === 'caida') {
+        g.classList.remove('cayendo');
+        void g.getBBox();
+        g.classList.add('cayendo');
+      }
+      const txt = $('#estado-pg-' + b.id);
+      txt.textContent = b.estado === 'caida' ? '✕ no responde' : alDia ? '⟳ poniéndose al día…' : b.activa ? '● atiende las consultas' : '✓ copia espejo lista';
+      txt.setAttribute('class', 'estado-pg ' + (b.estado === 'caida' ? 'mal' : alDia ? 'espera' : b.activa ? 'ok' : 'listo'));
+      basesPg.estados[b.id] = b.estado;
+    }
+    animarPuestaAlDia(pg.principalPoniendoseAlDia === true);
+    if (basesPg.activa && pg.activa !== basesPg.activa) animarCambioDeBase(pg.activa);
+    basesPg.activa = pg.activa;
+  }
+
+  // ---------- Lo que informa la API ----------
+  function pintarApi() {
+    const ok = monitor.conectada === true;
+    const chip = $('#chip-api');
+    chip.classList.toggle('bien', ok);
+    chip.classList.toggle('mal', monitor.conectada === false);
+    $('#txt-api').textContent = ok ? 'API REST conectada' : monitor.conectada === false ? 'Sin conexión con la API' : 'Conectando con la API…';
+    $('#aviso-api').hidden = monitor.conectada !== false;
+  }
+
+  function pintarClusters() {
+    const c = monitor.clusters;
+    if (!c) return;
+    if (c.capacidadTotal) capacidadTotal = c.capacidadTotal;
+    $('#chip-usuarios').textContent = `Usuarios activos: ${c.usuariosActivos} de ${capacidadTotal}`;
+    $$('.txt-rangos').forEach((el) => { el.textContent = c.clusters.map((cl, i) => `${i ? (i === c.clusters.length - 1 ? ' y ' : ', ') : ''}usuarios ${cl.rango.replace(' - ', ' a ')} al Clúster #${cl.id}`).join(''); });
+    $('#chip-clusters').textContent = `Clústeres en uso: ${c.clustersActivos} de ${c.clusters.length}`;
+    $('#svg-usuarios').textContent = c.usuariosActivos;
+    for (const cl of c.clusters) {
+      const a = $('#cl-' + cl.id);
+      if (!a) continue;
+      a.dataset.estado = cl.estado;
+      $('.estado-cl', a).textContent = ESTADO_CL[cl.estado] || cl.estado;
+      $('.host', a).textContent = cl.host || 'sin dirección';
+      $('.rango', a).textContent = cl.rango;
+      $('.n-pet', a).textContent = num(cl.peticiones);
+      $('.n-docs', a).textContent = num(cl.documentos);
+      $('.n-pend', a).textContent = num(cl.pendientes);
+      const err = $('.error-cl', a);
+      err.hidden = !cl.error;
+      err.textContent = cl.error || '';
+      // Un cuadrito por lugar: 20, segun la capacidad del cluster.
+      const lugares = $('.lugares', a);
+      if (lugares.children.length !== cl.capacidad) {
+        lugares.replaceChildren(...Array.from({ length: cl.capacidad }, () => { const l = document.createElement('div'); l.className = 'lugar'; l.title = 'Libre'; return l; }));
+      }
+      [...lugares.children].forEach((l, i) => {
+        const cliente = cl.usuarios[i];
+        if (cliente) {
+          if (l.dataset.cliente === cliente) return;
+          const b = porCliente[cliente];
+          l.className = 'lugar ocupado';
+          l.style.setProperty('--c', b ? b.info.color : '#6f5f5c');
+          l.dataset.cliente = cliente;
+          l.title = b ? `${b.info.nombre} · ${b.info.papel}` : cliente;
+        } else if (l.dataset.cliente) {
+          l.className = 'lugar';
+          delete l.dataset.cliente;
+          l.title = 'Libre';
+        }
+      });
+      const usados = Math.min(cl.usuarios.length, cl.capacidad);
+      $('.n-ocupados', a).textContent = `${cl.usuarios.length} / ${cl.capacidad}`;
+      $('.barra-oc i', a).style.width = `${(usados / cl.capacidad) * 100}%`;
+      const extra = $('.extra', a);
+      const sobran = cl.usuarios.length - cl.capacidad;
+      extra.hidden = sobran <= 0;
+      extra.textContent = sobran > 0 ? `+${sobran} más de su capacidad (los otros clústeres no están disponibles).` : '';
+
+      // Diagrama
+      const g = $('#svg-cl-' + cl.id);
+      g.dataset.estado = cl.estado;
+      $('#svg-cl-estado-' + cl.id).textContent = `${ESTADO_CL[cl.estado] || cl.estado} · usuarios ${cl.rango}`;
+      $('#svg-cl-n-' + cl.id).textContent = `${cl.usuarios.length}/${cl.capacidad}`;
+      $('#svg-cl-barra-' + cl.id).setAttribute('width', Math.round((usados / cl.capacidad) * 100));
+      $('#svg-cl-docs-' + cl.id).textContent = cl.estado === 'sin_configurar' ? 'falta su contraseña en .env' : `${num(cl.documentos)} documentos`;
+      $('#fa-' + cl.id).classList.toggle('en-uso', cl.estado === 'activo');
+    }
+  }
+
+  function pintarMetricas() {
+    const m = monitor.metrics;
+    if (!m) return;
+    $('#m-docs').textContent = num(m.mongodb.documentosTotales);
+    $('#m-docs-sub').textContent = m.mongodb.porCluster.map((c) => `#${c.cluster}: ${num(c.total)}`).join(' · ');
+    $('#m-sinc').textContent = num(m.mongodb.documentosSincronizados);
+    $('#m-sinc-sub').textContent = m.mongodb.documentosPendientes ? `faltan ${num(m.mongodb.documentosPendientes)} por copiar` : 'todo está en PostgreSQL';
+    $('#m-clusters').textContent = `${m.mongodb.clustersActivos} de ${m.mongodb.clustersTotales}`;
+    $('#m-clusters-sub').textContent = `${m.mongodb.clustersConectados} conectados`;
+    $('#m-usuarios').textContent = m.mongodb.usuariosConectados;
+    const caps = monitor.clusters && monitor.clusters.clusters ? monitor.clusters.clusters.map((c) => c.capacidad) : [];
+    $('#m-usuarios-sub').textContent = `capacidad: ${capacidadTotal}${caps.length ? ` (${caps.join(' / ')} por clúster)` : ''}`;
+    // Base de Neon que atiende: la principal, o el respaldo si la principal se cayo.
+    const pg = m.postgresql;
+    pintarBasesPg(pg);
+    const pgBase = $('#pg-base');
+    if (pg.bases && pg.bases.length > 1) {
+      pgBase.textContent = pg.principalPoniendoseAlDia ? 'Neon · BASE DE RESPALDO (la principal se está poniendo al día)'
+        : pg.enRespaldo ? 'Neon · BASE DE RESPALDO (la principal no responde)' : 'Neon · base principal (respaldo espejo listo)';
+      const resp = pg.bases.find((b) => b.id === 'respaldo');
+      if (!pg.enRespaldo && resp && resp.estado === 'caida') pgBase.textContent = 'Neon · base principal (el respaldo no responde)';
+    } else {
+      pgBase.textContent = 'Neon · sin base de respaldo';
+    }
+    pgBase.style.color = pg.enRespaldo ? 'var(--error)' : '';
+    pgBase.style.fontWeight = pg.enRespaldo ? '800' : '';
+    $('#p-registros').textContent = num(m.postgresql.registrosTotales);
+    $('#p-registros-sub').textContent = m.postgresql.tablas.filter((t) => ['ventas', 'venta_detalle', 'productos'].includes(t.tabla)).map((t) => `${t.tabla}: ${num(t.filas)}`).join(' · ');
+    $('#p-tablas').textContent = m.postgresql.tablasSincronizadas;
+    $('#p-tablas-sub').textContent = m.postgresql.tablas.map((t) => t.tabla).join(', ');
+    $('#p-errores').textContent = num(m.postgresql.erroresDeCarga);
+    $('#p-errores-sub').textContent = m.postgresql.erroresDeCarga ? 'corridas que fallaron' : 'ninguna corrida ha fallado';
+    $('#t-errores').classList.toggle('alerta', m.postgresql.erroresDeCarga > 0);
+    $('#p-ultima').textContent = m.postgresql.ultimaSincronizacion ? fechaHora(m.postgresql.ultimaSincronizacion) : 'Nunca';
+    $('#svg-registros').textContent = num(m.postgresql.registrosTotales);
+    $('#svg-pendientes').textContent = m.mongodb.documentosPendientes ? `${num(m.mongodb.documentosPendientes)} pendientes` : 'al día';
+  }
+
+  function estadoSync() {
+    const s = monitor.sincronizacion;
+    if (!s) return null;
+    return animandoSync ? 'en_ejecucion' : s.estado;
+  }
+
+  function pintarSemaforo() {
+    const estado = estadoSync();
+    $$('.luz').forEach((l) => l.classList.toggle('activa', !!estado && l.classList.contains(estado)));
+    const chip = $('#chip-sync');
+    chip.classList.toggle('bien', estado === 'sincronizado');
+    chip.classList.toggle('corriendo', estado === 'en_ejecucion');
+    chip.classList.toggle('mal', estado === 'error');
+    const nombres = { sincronizado: 'Sincronizado', en_ejecucion: 'En ejecución', error: 'Error' };
+    $('#txt-sync').textContent = estado ? `Sincronización: ${nombres[estado]}${textoProxima(' · próxima en ')}` : 'Sincronización: —';
+  }
+
+  function textoProxima(prefijo) {
+    if (!proxima) return '';
+    const s = Math.max(0, Math.round((new Date(proxima) - Date.now()) / 1000));
+    return `${prefijo}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function pintarSync() {
+    const s = monitor.sincronizacion;
+    if (!s) return;
+    proxima = s.programacion.proxima;
+    const ultima = s.historial[0];
+    $('#s-ultima').textContent = s.ultimaSincronizacion ? fechaHora(s.ultimaSincronizacion) : 'Nunca';
+    $('#s-pendientes').textContent = s.pendientes.total
+      ? `${plural(s.pendientes.total, 'documento', 'documentos')} (${plural(s.pendientes.ventas, 'venta', 'ventas')}, ${plural(s.pendientes.productos, 'producto', 'productos')}, ${plural(s.pendientes.operaciones, 'operación', 'operaciones')})`
+      : 'Ninguno: PostgreSQL está al día';
+    $('#s-corrida').textContent = ultima
+      ? `${ultima.resultado === 'OK' ? 'Correcta' : 'Con error'}: ${ultima.ventas} ventas, ${ultima.productos} productos y ${ultima.operaciones} operaciones`
+      : 'Todavía no ha corrido';
+    const err = $('#s-error');
+    err.hidden = !(s.estado === 'error' && s.ultimoError);
+    err.textContent = s.ultimoError || '';
+    $('#luz-sub-ok').textContent = s.ultimaSincronizacion ? 'hasta las ' + hora(s.ultimaSincronizacion) : '';
+    $('#luz-sub-err').textContent = s.erroresDeCarga ? `${s.erroresDeCarga} en total` : 'sin errores';
+    pintarReloj();
+    pintarSemaforo();
+  }
+
+  function pintarReloj() {
+    const t = textoProxima('en ');
+    $('#s-proxima').textContent = t ? `${t} (cada 3 minutos)` : '—';
+    $('#luz-sub-run').textContent = t ? 'próxima ' + t : '';
+    $('#svg-proxima').textContent = t ? 'próxima ' + t : '';
+    if (monitor.sincronizacion) pintarSemaforo();
+  }
+  setInterval(pintarReloj, 1000);
+
+  function pintarMonitor() {
+    pintarApi();
+    pintarClusters();
+    pintarMetricas();
+    pintarSync();
+    revisarHistorial();
+  }
+
+  // ---------- Bitacora ----------
+  function fila(e) {
+    const b = e.bot === 'sistema' ? { info: SISTEMA } : bots[e.bot];
+    if (!b) return null;
+    const li = document.createElement('li');
+    li.style.setProperty('--c', b.info.color);
+    const t = document.createElement('time'); t.textContent = hora(e.hora);
+    const q = document.createElement('span'); q.className = 'quien'; q.innerHTML = '<i></i>'; q.append(b.info.nombre);
+    const x = document.createElement('span'); x.className = 'txt-b'; x.textContent = e.texto;
+    const tag = document.createElement('span'); tag.className = 'etiqueta-r ' + e.resultado; tag.textContent = ETIQUETA[e.resultado] || e.resultado;
+    li.append(t, q, x, tag);
+    return li;
+  }
+  function entradaBitacora(e) {
+    for (const [id, max] of [['bitacora', 90], ['actividad', 14]]) {
+      const li = fila(e);
+      if (!li) return;
+      const lista = $('#' + id);
+      lista.prepend(li);
+      while (lista.children.length > max) lista.lastChild.remove();
+    }
+    $('#bitacora-vacia').hidden = true;
+    $('#actividad-vacia').hidden = true;
+  }
+
+  function manejar(ev) {
+    switch (ev.tipo) {
+      case 'estado': aplicarEstado(ev); break;
+      case 'paso': paso(ev); break;
+      case 'paquete': paquete(ev); break;
+      case 'crud': pintarCrud(ev.bot, ev.crud, ev.op); pintarTotales(ev.totales); break;
+      case 'detalle': detalle(ev); break;
+      case 'tarea': tarea(ev); break;
+      case 'conflicto': pintarStats(ev.bot, ev.stats); break;
+      case 'resultado': resultado(ev); break;
+      case 'bitacora': entradaBitacora(ev.entrada); break;
+      case 'monitor': monitor = ev; pintarMonitor(); break;
+      case 'sync': if (ev.fase === 'fin') animarSync(ev); break;
+    }
+  }
+
+  async function cargar() {
+    const e = await (await fetch('/estado')).json();
+    crearClusters();
+    if (!numBots) {
+      numBots = e.bots.length;
+      $$('.n-bots').forEach((el) => { el.textContent = numBots; });
+      crearBloques(e.grupos);
+      e.bots.forEach(crearBot);
+      if (e.bots.length) elegirBot(e.bots[0].id);
+    }
+    for (const b of e.bots) {
+      aplicarEstado({ bot: b.id, ocupado: b.ocupado, enCola: b.enCola, auto: b.auto, terminando: b.terminando, cluster: b.cluster });
+      if (b.tarea) tarea({ bot: b.id, ...b.tarea });
+      pintarStats(b.id, b.stats);
+      pintarCrud(b.id, b.crud);
+      if (b.ultimo) resultado({ bot: b.id, ...b.ultimo, stats: b.stats }, false);
+    }
+    pintarTotales(e.crudTotales);
+    $('#aviso-api-url').textContent = e.api;
+    monitor = e.monitor;
+    pintarMonitor();
+    $('#bitacora').replaceChildren();
+    $('#actividad').replaceChildren();
+    [...e.bitacora].reverse().forEach(entradaBitacora);
+    $('#bitacora-vacia').hidden = e.bitacora.length > 0;
+    $('#actividad-vacia').hidden = e.bitacora.length > 0;
+  }
+
+  // ---------- Mandos ----------
+  $$('[data-ejecutar]').forEach((b) => { b.onclick = () => post(`/${b.dataset.ejecutar}/ejecutar`).catch(() => {}); });
+  $$('[data-auto]').forEach((s) => {
+    s.onclick = () => post(`/${s.dataset.auto}/auto`, { activo: s.getAttribute('aria-checked') !== 'true' }).catch(() => {});
+  });
+  $('#sincronizar').onclick = async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Sincronizando…';
+    animandoSync++;
+    pintarSemaforo();
+    $('#nodo-etl').classList.add('girando');
+    try { await post('/sincronizar'); } catch (err) { $('#s-error').hidden = false; $('#s-error').textContent = err.message; }
+    animandoSync--;
+    if (!animandoSync) $('#nodo-etl').classList.remove('girando');
+    btn.disabled = false;
+    btn.textContent = 'Sincronizar ahora';
+    pintarSemaforo();
+  };
+
+  // ====================================================================
+  //  Pendientes por sincronizar: el detalle, en un modal
+  // ====================================================================
+  const dlgPend = $('#dlg-pendientes');
+  const pend = { datos: null, doc: 'todo', cluster: 0, reloj: null, vistos: null };
+  const NOMBRE_DOC = { venta: 'Venta', operacion: 'Operación', producto: 'Producto' };
+  const elegir = (grupo, boton) => $$('button', grupo).forEach((b) => b.setAttribute('aria-pressed', b === boton));
+
+  // El bot (o cliente) que hizo un movimiento, con su color.
+  function quien(cliente) {
+    const s = document.createElement('span');
+    s.className = 'quien-m';
+    if (!cliente) {
+      s.classList.add('nadie');
+      s.textContent = '—';
+      s.title = 'Ningún movimiento pendiente explica este cambio.';
+      return s;
+    }
+    const b = porCliente[cliente];
+    s.innerHTML = '<i></i>';
+    if (b) s.style.setProperty('--c', b.info.color);
+    s.append(b ? b.info.nombre : cliente);
+    s.title = 'X-Cliente: ' + cliente;
+    return s;
+  }
+
+  function tarjetaPend(titulo, n, porCluster) {
+    const d = document.createElement('div'); d.className = 'tarjeta';
+    const s = document.createElement('span'); s.textContent = titulo;
+    const b = document.createElement('b'); b.textContent = num(n);
+    const sm = document.createElement('small'); sm.textContent = porCluster;
+    d.append(s, b, sm);
+    return d;
+  }
+
+  function pintarPendientes() {
+    const d = pend.datos;
+    if (!d) return;
+    $('#dlg-pend-sub').textContent = d.total
+      ? `${num(d.total)} documentos están en MongoDB y todavía no en PostgreSQL`
+      : 'No hay nada pendiente: PostgreSQL está al día';
+    const porCl = (campo) => d.clusters.map((c) => `#${c.cluster}: ${num(c[campo])}`).join(' · ');
+    $('#dlg-pend-resumen').replaceChildren(
+      tarjetaPend('Ventas', d.ventas, porCl('ventas')),
+      tarjetaPend('Operaciones de inventario', d.operaciones, porCl('operaciones')),
+      tarjetaPend('Productos por actualizar', d.productos, porCl('productos')),
+    );
+
+    const todos = [...d.movimientos, ...d.productosPendientes];
+    const filas = todos
+      .filter((m) => (pend.doc === 'todo' || m.documento === pend.doc) && (!pend.cluster || m.cluster === pend.cluster))
+      .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    const cuerpo = $('#dlg-pend-filas');
+    cuerpo.replaceChildren();
+    for (const m of filas) {
+      const fila = document.createElement('tr');
+      if (pend.vistos && !pend.vistos.has(m.documento + m.id)) fila.className = 'nueva';
+      const celda = (...hijos) => { const td = document.createElement('td'); td.append(...hijos); fila.append(td); return td; };
+      celda(hora(m.fecha)).className = 'hora-m';
+      const tipo = document.createElement('span'); tipo.className = 'tipo-doc ' + m.documento; tipo.textContent = NOMBRE_DOC[m.documento] || m.documento;
+      celda(tipo);
+      const texto = celda(m.texto);
+      if (m.motivo) { const sm = document.createElement('small'); sm.textContent = m.motivo; texto.append(sm); }
+      const op = document.createElement('span'); op.className = 'op-m op-' + (OPS[m.operacion] || 'read'); op.textContent = m.operacion;
+      celda(op);
+      celda(quien(m.cliente));
+      const cl = document.createElement('span'); cl.className = 'insignia-cl c' + m.cluster; cl.style.marginLeft = '0'; cl.textContent = 'Clúster #' + m.cluster;
+      celda(cl);
+      cuerpo.append(fila);
+    }
+    pend.vistos = new Set(todos.map((m) => m.documento + m.id));
+
+    const vacio = $('#dlg-pend-vacio');
+    vacio.hidden = filas.length > 0;
+    vacio.textContent = d.total ? 'No hay pendientes con ese filtro.' : 'Todo lo que hicieron los bots ya está en PostgreSQL.';
+    const recorte = d.detallados < d.total ? ` Se muestran los ${num(d.detallados)} más recientes.` : '';
+    $('#dlg-pend-pie').textContent = (d.total
+      ? `Se copian solos en la siguiente sincronización${textoProxima(', en ')}.`
+      : 'La lista se actualiza sola cada 3 segundos.') + recorte;
+  }
+
+  async function cargarPendientes() {
+    try {
+      const r = await fetch('/otzo/pendientes');
+      if (!r.ok) throw new Error();
+      pend.datos = await r.json();
+      pintarPendientes();
+    } catch {
+      $('#dlg-pend-sub').textContent = 'No se pudo consultar la API de Otzo. Se reintenta solo.';
+    }
+  }
+
+  function abrirPendientes() {
+    pend.vistos = null;
+    if (!dlgPend.open) dlgPend.showModal();
+    cargarPendientes();
+    clearInterval(pend.reloj);
+    pend.reloj = setInterval(cargarPendientes, 3000);
+  }
+  dlgPend.addEventListener('close', () => clearInterval(pend.reloj));
+  dlgPend.addEventListener('click', (e) => { if (e.target === dlgPend) dlgPend.close(); });
+  $('#dlg-pend-cerrar').onclick = () => dlgPend.close();
+  $('#ver-pendientes').onclick = abrirPendientes;
+  $('#svg-pendientes').addEventListener('click', abrirPendientes);
+  $$('#f-doc button').forEach((b) => { b.onclick = () => { pend.doc = b.dataset.doc; elegir($('#f-doc'), b); pintarPendientes(); }; });
+  $$('#f-cl button').forEach((b) => { b.onclick = () => { pend.cluster = Number(b.dataset.cl); elegir($('#f-cl'), b); pintarPendientes(); }; });
+  $('#dlg-pend-sync').onclick = async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Sincronizando…';
+    try { await post('/sincronizar'); } catch { /* el semaforo del dashboard muestra el error */ }
+    await cargarPendientes();
+    btn.disabled = false;
+    btn.textContent = 'Sincronizar ahora';
+  };
+
+  // ====================================================================
+  //  Historial de sincronizaciones, agrupado por hora
+  // ====================================================================
+  const hist = { horas: 24, datos: null, reiniciar: true, ultima: null };
+  const hora12 = (h) => `${h % 12 || 12} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+  const plural = (n, uno, varios) => `${num(n)} ${n === 1 ? uno : varios}`;
+  const chipH = (texto, clase) => { const c = document.createElement('span'); c.className = 'chip' + (clase ? ' ' + clase : ''); c.textContent = texto; return c; };
+
+  function diaLargo(dia) {
+    const [a, m, d] = dia.split('-').map(Number);
+    const f = new Date(a, m - 1, d);
+    const texto = f.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+    const mismo = (x) => x.toDateString() === f.toDateString();
+    return mismo(new Date()) ? 'hoy, ' + texto : mismo(new Date(Date.now() - 864e5)) ? 'ayer, ' + texto : texto;
+  }
+
+  function pintarHistorial() {
+    const d = hist.datos;
+    if (!d) return;
+    const cont = $('#historial');
+    const abiertas = new Set($$('details.hora[open]', cont).map((x) => x.dataset.clave));
+    const primera = hist.reiniciar;
+    hist.reiniciar = false;
+    const horaZ = (iso) => new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: d.zona });
+    cont.replaceChildren();
+    const vacio = $('#historial-vacio');
+    vacio.hidden = d.grupos.length > 0;
+    vacio.textContent = 'No hubo sincronizaciones en este periodo.';
+
+    d.grupos.forEach((g, i) => {
+      const clave = g.dia + ' ' + g.hora;
+      const det = document.createElement('details');
+      det.className = 'hora';
+      det.dataset.clave = clave;
+      det.open = primera ? i === 0 : abiertas.has(clave);
+
+      // Encabezado de la hora: titulo, una barrita por corrida y los totales.
+      const sum = document.createElement('summary');
+      const flecha = document.createElement('span'); flecha.className = 'flecha-h';
+      const titulo = document.createElement('span'); titulo.className = 'hora-titulo';
+      const h = g.hora % 12 || 12;
+      const b = document.createElement('b'); b.textContent = `Sincronizaciones de ${h === 1 ? 'la' : 'las'} ${hora12(g.hora)}`;
+      const sub = document.createElement('span'); sub.textContent = `${diaLargo(g.dia)} · de ${h}:00 a ${h}:59 ${g.hora < 12 ? 'a.m.' : 'p.m.'}`;
+      titulo.append(b, sub);
+      const tira = document.createElement('span'); tira.className = 'hora-tira'; tira.setAttribute('aria-hidden', 'true');
+      [...g.lista].reverse().forEach((c) => {
+        const docs = c.ventas + c.productos + c.operaciones;
+        const barra = document.createElement('i');
+        barra.className = c.resultado !== 'OK' ? 'fallo' : docs ? 'con-datos' : '';
+        barra.style.height = Math.round(5 + Math.min(25, Math.log2(1 + docs) * 3.2)) + 'px';
+        barra.title = `${horaZ(c.inicio)}: ${docs ? num(docs) + ' documentos' : 'sin cambios'}`;
+        tira.append(barra);
+      });
+      const cifras = document.createElement('span'); cifras.className = 'hora-cifras';
+      cifras.append(
+        chipH(plural(g.corridas, 'corrida', 'corridas')),
+        chipH(plural(g.ventas, 'venta', 'ventas')),
+        chipH(plural(g.productos, 'producto', 'productos')),
+        chipH(plural(g.operaciones, 'operación', 'operaciones')),
+        g.errores ? chipH(plural(g.errores, 'error', 'errores'), 'mal') : chipH('sin errores', 'bien'),
+      );
+      sum.append(flecha, titulo, tira, cifras);
+
+      // Cada corrida de esa hora.
+      const cuerpo = document.createElement('div'); cuerpo.className = 'hora-cuerpo';
+      const tabla = document.createElement('table'); tabla.className = 'corridas';
+      tabla.innerHTML = '<thead><tr><th>Hora</th><th>Origen</th><th class="num">Duración</th><th class="num">Ventas</th><th class="num">Productos</th><th class="num">Operaciones</th><th>Documentos por clúster</th><th>Resultado</th></tr></thead>';
+      const tb = document.createElement('tbody');
+      for (const c of g.lista) {
+        const fila = document.createElement('tr');
+        const td = (contenido, clase) => { const x = document.createElement('td'); if (clase) x.className = clase; x.append(contenido); fila.append(x); return x; };
+        td(horaZ(c.inicio));
+        td(c.origen === 'automatica' ? 'Automática' : c.origen === 'manual' ? 'Manual' : '—');
+        td((c.duracionMs / 1000).toFixed(1) + ' s', 'num');
+        for (const campo of ['ventas', 'productos', 'operaciones']) td(num(c[campo]), 'num' + (c[campo] ? '' : ' cero'));
+        const por = document.createElement('span'); por.className = 'por-cl';
+        for (const k of c.clusters) {
+          const n = k.ventas + k.productos + k.operaciones;
+          const s = document.createElement('span');
+          s.className = k.resultado !== 'OK' ? 'mal' : n ? 'con' : '';
+          s.textContent = `#${k.cluster}: ${k.resultado !== 'OK' ? 'error' : num(n)}`;
+          s.title = k.resultado !== 'OK' ? (k.error || 'Error') : `${k.ventas} ventas, ${k.productos} productos, ${k.operaciones} operaciones`;
+          por.append(s);
+        }
+        td(por);
+        const res = document.createElement('span'); res.className = 'etiqueta-r ' + (c.resultado === 'OK' ? 'ok' : 'error'); res.textContent = c.resultado === 'OK' ? 'Correcta' : 'Error';
+        const celdaRes = td(res);
+        if (c.error) celdaRes.title = c.error;
+        tb.append(fila);
+      }
+      tabla.append(tb);
+      cuerpo.append(tabla);
+      det.append(sum, cuerpo);
+      cont.append(det);
+    });
+  }
+
+  async function cargarHistorial() {
+    try {
+      const r = await fetch('/otzo/historial?horas=' + hist.horas);
+      if (!r.ok) throw new Error();
+      hist.datos = await r.json();
+      pintarHistorial();
+    } catch {
+      if (!hist.datos) {
+        const v = $('#historial-vacio');
+        v.hidden = false;
+        v.textContent = 'No se pudo consultar el historial en la API de Otzo.';
+      }
+    }
+  }
+  $$('#hist-periodo button').forEach((b) => {
+    b.onclick = () => { hist.horas = Number(b.dataset.horas); hist.reiniciar = true; elegir($('#hist-periodo'), b); cargarHistorial(); };
+  });
+
+  // Cuando la API informa de una corrida nueva, el historial se vuelve a leer.
+  function revisarHistorial() {
+    const s = monitor.sincronizacion;
+    const ultima = s && s.historial[0] ? s.historial[0].inicio : null;
+    if (ultima === hist.ultima && hist.datos) return;
+    hist.ultima = ultima;
+    cargarHistorial();
+    if (!tr.datos) cargarTransformacion();
+  }
+
+  // ====================================================================
+  //  Transformacion del ETL: del documento JSON a las tablas relacionales
+  // ====================================================================
+  const TR_COLOR = { clientes: '#7b3fb3', ventas: '#1f6fd1', venta_detalle: '#c2570a', ninguna: '#8a7f7b' };
+  // A que celdas llega cada campo del documento, y por que.
+  const TR_CAMPOS = {
+    _id: { a: ['ventas.id', 'venta_detalle.*.venta_id'], nota: 'El _id de MongoDB se vuelve la llave primaria de ventas y la llave foránea venta_id de cada renglón. Por eso volver a cargar el mismo documento no lo duplica.' },
+    sucursalId: { a: ['ventas.sucursal_id'], nota: 'Se guarda como llave foránea hacia la tabla sucursales.' },
+    sucursalNombre: { a: [], nota: 'El nombre ya está en la tabla sucursales. A la venta le basta sucursal_id: eso es normalizar.' },
+    caja: { a: ['ventas.caja'], nota: 'Pasa tal cual a la columna caja.' },
+    cajero: { a: ['ventas.cajero'], nota: 'Pasa tal cual a la columna cajero.' },
+    total: { a: ['ventas.total'], nota: 'Se guarda como numeric(12,2), con dos decimales exactos.' },
+    metodoPago: { a: ['ventas.metodo_pago'], nota: 'Solo cambia el nombre: de metodoPago a metodo_pago.' },
+    recibido: { a: [], nota: 'Solo sirve en la caja al cobrar. Para las estadísticas basta el total.' },
+    cambio: { a: [], nota: 'Se calcula en la caja al cobrar. Para las estadísticas basta el total.' },
+    telefonoCliente: { a: ['clientes.telefono', 'ventas.cliente_id'], nota: 'El teléfono identifica al cliente: se inserta en clientes si no existía (sin duplicarlo) y la venta guarda su id como llave foránea.' },
+    cliente: { a: [], nota: 'Es el X-Cliente: el bot que registró la venta. Se queda en MongoDB; en PostgreSQL el bot aparece en la tabla operaciones.' },
+    fecha: { a: ['ventas.fecha'], nota: 'Se guarda como timestamptz: fecha y hora con zona horaria.' },
+  };
+  // Campos de cada articulo de "items" -> columna de venta_detalle.
+  const TR_ITEM = {
+    productoId: ['producto_id', 'Llave foránea hacia la tabla productos.'],
+    codigo: ['codigo', 'El código de barras, como estaba al momento de la venta.'],
+    nombre: ['nombre', 'El nombre del producto, como estaba al momento de la venta.'],
+    precio: ['precio', 'El precio al que se vendió, como numeric(12,2).'],
+    cantidad: ['cantidad', 'Las piezas vendidas de ese artículo.'],
+    importe: ['importe', 'Precio por cantidad. La suma de los importes da el total de la venta.'],
+  };
+  // Celdas que no vienen del documento.
+  const TR_ETL = {
+    'clientes.id': 'Lo genera PostgreSQL (SERIAL). Es el cliente_id que guarda la venta.',
+    'clientes.registrado_en': 'Lo pone PostgreSQL la primera vez que aparece ese teléfono.',
+    'ventas.cluster_id': 'Lo agrega el ETL: de cuál de los cinco clústeres de MongoDB leyó el documento.',
+    'ventas.sincronizado_en': 'Lo pone PostgreSQL en el momento de cargar la fila.',
+    'venta_detalle.renglon': 'Lo genera el ETL: la posición del artículo dentro del arreglo items.',
+  };
+  const TR_TABLAS = [
+    { nombre: 'clientes', papel: 'equivale a «clientes»', cols: [['id', 'PK'], ['telefono'], ['registrado_en']] },
+    { nombre: 'ventas', papel: 'equivale a «pedidos»', cols: [['id', 'PK'], ['cluster_id', 'FK'], ['sucursal_id', 'FK'], ['cliente_id', 'FK'], ['caja'], ['cajero'], ['total'], ['metodo_pago'], ['fecha'], ['sincronizado_en']] },
+    { nombre: 'venta_detalle', papel: 'equivale a «detalle_pedido»', cols: [['venta_id', 'PK FK'], ['renglon', 'PK'], ['producto_id', 'FK'], ['codigo'], ['nombre'], ['precio'], ['cantidad'], ['importe']] },
+  ];
+  const tr = { n: 0, datos: null, turno: 0, reproduciendo: false };
+  const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const espera = (ms) => new Promise((r) => setTimeout(r, sinMovimiento ? 0 : ms));
+  const idCorto = (v) => (String(v).length > 12 ? String(v).slice(0, 4) + '…' + String(v).slice(-4) : String(v));
+  const fechaCorta = (iso) => new Date(iso).toLocaleString('es-MX', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '');
+  const claveEtl = (clave) => clave.replace(/\.\d+\./, '.'); // venta_detalle.0.renglon -> venta_detalle.renglon
+  const tablaDe = (clave) => clave.split('.')[0];
+  const elDato = (campo) => $(`.dato[data-campo="${campo}"]`, $('#tr-json'));
+  const elCelda = (clave) => $(`.celda[data-celda="${clave}"]`, $('#tr-tablas'));
+
+  function valorCelda(col, v) {
+    if (v === null || v === undefined) return 'NULL';
+    if (['id', 'venta_id', 'producto_id'].includes(col)) return idCorto(v);
+    if (['fecha', 'sincronizado_en', 'registrado_en'].includes(col)) return fechaCorta(v);
+    if (['total', 'precio', 'importe'].includes(col)) return Number(v).toFixed(2);
+    return String(v);
+  }
+
+  // Celdas a las que llega un campo del documento.
+  function destinosDe(campo) {
+    const d = tr.datos;
+    const m = /^items\.(\d+)\.(\w+)$/.exec(campo);
+    if (m) return TR_ITEM[m[2]] ? [`venta_detalle.${m[1]}.${TR_ITEM[m[2]][0]}`] : [];
+    const info = TR_CAMPOS[campo];
+    if (!info) return [];
+    return info.a.flatMap((k) => {
+      if (k === 'venta_detalle.*.venta_id') return d.tablas.venta_detalle.map((_, i) => `venta_detalle.${i}.venta_id`);
+      if ((k.startsWith('clientes.') || k === 'ventas.cliente_id') && !d.tablas.clientes) return [];
+      return [k];
+    });
+  }
+  function notaDe(campo) {
+    const m = /^items\.\d+\.(\w+)$/.exec(campo);
+    if (m) return TR_ITEM[m[1]] ? TR_ITEM[m[1]][1] : 'Este dato no se copia a PostgreSQL.';
+    return TR_CAMPOS[campo] ? TR_CAMPOS[campo].nota : 'Este dato no se copia a PostgreSQL.';
+  }
+  // De que campo del documento viene una celda (null si la agrega el ETL).
+  function origenDe(clave) {
+    const dato = $$('.dato', $('#tr-json')).find((x) => destinosDe(x.dataset.campo).includes(clave));
+    return dato ? dato.dataset.campo : null;
+  }
+
+  // ---------- Dibujo: el documento y las tablas ----------
+  function pintarJson(doc) {
+    const pre = $('#tr-json');
+    pre.replaceChildren();
+    const signo = (t, clase = 'signo') => { const s = document.createElement('span'); s.className = clase; s.textContent = t; return s; };
+    const dato = (campo, llave, valor) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dato';
+      b.dataset.campo = campo;
+      const k = document.createElement('span'); k.className = 'llave'; k.textContent = JSON.stringify(llave);
+      const v = document.createElement('span'); v.className = 'valor' + (typeof valor === 'string' ? ' texto' : ''); v.textContent = JSON.stringify(valor);
+      b.append(k, signo(': '), v);
+      b.onclick = () => mostrarDato(campo);
+      return b;
+    };
+    const llaves = Object.keys(doc);
+    pre.append(signo('{\n'));
+    llaves.forEach((k, i) => {
+      const coma = i < llaves.length - 1 ? ',' : '';
+      if (k === 'items' && Array.isArray(doc.items)) {
+        pre.append('  ', signo('"items"', 'grupo-items'), signo(': [\n'));
+        doc.items.forEach((it, n) => {
+          pre.append(signo('    {\n'));
+          const campos = Object.keys(it);
+          campos.forEach((c, j) => pre.append('      ', dato(`items.${n}.${c}`, c, it[c]), signo(j < campos.length - 1 ? ',\n' : '\n')));
+          pre.append(signo(n < doc.items.length - 1 ? '    },\n' : '    }\n'));
+        });
+        pre.append(signo('  ]' + coma + '\n'));
+      } else {
+        pre.append('  ', dato(k, k, doc[k]), signo(coma + '\n'));
+      }
+    });
+    pre.append(signo('}'));
+  }
+
+  function pintarTablas(d) {
+    const cont = $('#tr-tablas');
+    cont.replaceChildren();
+    for (const t of TR_TABLAS) {
+      const filas = t.nombre === 'venta_detalle' ? d.tablas.venta_detalle : d.tablas[t.nombre] ? [d.tablas[t.nombre]] : [];
+      const caja = document.createElement('div');
+      caja.className = 'tabla-pg';
+      caja.dataset.tabla = t.nombre;
+      caja.style.setProperty('--c', TR_COLOR[t.nombre]);
+      const cab = document.createElement('div'); cab.className = 'tabla-pg-cabeza';
+      const b = document.createElement('b'); b.textContent = t.nombre;
+      const sm = document.createElement('small'); sm.textContent = `${t.papel} · ${filas.length === 1 ? '1 fila' : filas.length + ' filas'}`;
+      cab.append(b, sm);
+      caja.append(cab);
+      if (!filas.length) {
+        const p = document.createElement('p'); p.className = 'tabla-pg-nota';
+        p.textContent = 'Esta venta no trae teléfono, así que no genera fila en clientes.';
+        caja.append(p);
+        cont.append(caja);
+        continue;
+      }
+      const rollo = document.createElement('div'); rollo.className = 'tabla-pg-rollo';
+      const tabla = document.createElement('table'); tabla.className = 'pg';
+      const cabeza = document.createElement('tr');
+      for (const [col, llave] of t.cols) {
+        const th = document.createElement('th');
+        const em = document.createElement('em'); em.textContent = llave || '';
+        th.append(em);
+        col.split('_').forEach((parte, i, todas) => { th.append(parte + (i < todas.length - 1 ? '_' : '')); if (i < todas.length - 1) th.append(document.createElement('wbr')); });
+        cabeza.append(th);
+      }
+      const thead = document.createElement('thead'); thead.append(cabeza);
+      const tbody = document.createElement('tbody');
+      filas.forEach((f, i) => {
+        const fila = document.createElement('tr');
+        for (const [col] of t.cols) {
+          const clave = t.nombre === 'venta_detalle' ? `venta_detalle.${i}.${col}` : `${t.nombre}.${col}`;
+          const c = document.createElement('button');
+          c.type = 'button';
+          c.className = 'celda' + (claveEtl(clave) in TR_ETL ? ' etl' : '');
+          c.dataset.celda = clave;
+          c.textContent = valorCelda(col, f[col]);
+          c.title = `${t.nombre}.${col} = ${f[col]}`;
+          c.onclick = () => mostrarCelda(clave);
+          const td = document.createElement('td'); td.append(c);
+          fila.append(td);
+        }
+        tbody.append(fila);
+      });
+      tabla.append(thead, tbody);
+      rollo.append(tabla);
+      caja.append(rollo);
+      cont.append(caja);
+    }
+  }
+
+  // ---------- Explicacion y marcas ----------
+  const explicar = (...nodos) => $('#tr-explica').replaceChildren(...nodos);
+  const linea = (...hijos) => { const d = document.createElement('div'); d.append(...hijos); return d; };
+  const mono = (texto, color) => { const s = document.createElement('span'); s.className = 'ruta-t'; s.textContent = texto; if (color) s.style.color = color; return s; };
+  const flechaT = () => { const s = document.createElement('span'); s.className = 'flecha-t'; s.textContent = '→'; return s; };
+  const tituloT = (t) => { const s = document.createElement('span'); s.className = 'titulo-t'; s.textContent = t; return s; };
+
+  function limpiarMarcas() {
+    $$('.dato', $('#tr-json')).forEach((x) => x.classList.remove('elegido', 'pintado', 'no-copia', 'sacude'));
+    $$('.celda', $('#tr-tablas')).forEach((x) => x.classList.remove('llego', 'vacia'));
+    $$('.tabla-pg').forEach((x) => x.classList.remove('destino'));
+    $$('.ficha').forEach((x) => x.remove());
+  }
+  function pasoTr(n) {
+    $$('.tr-paso').forEach((p) => {
+      const k = Number(p.dataset.paso);
+      p.classList.toggle('activo', k === n);
+      p.classList.toggle('hecho', n > k);
+    });
+  }
+  function pintarDato(campo, clase = 'elegido') {
+    const el = elDato(campo);
+    if (!el) return null;
+    const destinos = destinosDe(campo);
+    el.style.setProperty('--c', destinos.length ? TR_COLOR[tablaDe(destinos[0])] : TR_COLOR.ninguna);
+    el.classList.add(clase);
+    el.classList.toggle('no-copia', !destinos.length);
+    return el;
+  }
+
+  // ---------- Animacion: una ficha vuela del dato a su celda ----------
+  function volar(desde, hacia, texto, color, dur = 820) {
+    return new Promise((listo) => {
+      const a = desde.getBoundingClientRect();
+      const b = hacia.getBoundingClientRect();
+      const f = document.createElement('div');
+      f.className = 'ficha';
+      f.textContent = texto;
+      f.style.setProperty('--c', color);
+      document.body.append(f);
+      const x0 = a.left + a.width / 2 - f.offsetWidth / 2, y0 = a.top + a.height / 2 - f.offsetHeight / 2;
+      const x1 = b.left + b.width / 2 - f.offsetWidth / 2, y1 = b.top + b.height / 2 - f.offsetHeight / 2;
+      const arco = Math.max(28, Math.abs(x1 - x0) * 0.1);
+      const anim = f.animate([
+        { transform: `translate(${x0}px, ${y0}px) scale(.8)`, opacity: 0 },
+        { transform: `translate(${x0}px, ${y0}px) scale(1.1)`, opacity: 1, offset: 0.14 },
+        { transform: `translate(${(x0 + x1) / 2}px, ${(y0 + y1) / 2 - arco}px) scale(1.1)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${x1}px, ${y1}px) scale(.82)`, opacity: 0.9 },
+      ], { duration: sinMovimiento ? 1 : dur, easing: 'ease-in-out', fill: 'forwards' });
+      const fin = () => { f.remove(); listo(); };
+      anim.onfinish = fin;
+      anim.oncancel = fin;
+    });
+  }
+
+  async function enviar(origen, clave, retraso = 0) {
+    const celda = elCelda(clave);
+    if (!origen || !celda) return;
+    const color = TR_COLOR[tablaDe(clave)];
+    if (retraso) await espera(retraso);
+    await volar(origen, celda, celda.textContent, color);
+    celda.style.setProperty('--c', color);
+    celda.classList.remove('vacia');
+    celda.classList.add('llego');
+    celda.closest('.tabla-pg').classList.add('destino');
+  }
+  function revelar(...claves) {
+    for (const k of claves) {
+      const c = elCelda(k);
+      if (!c) continue;
+      c.style.setProperty('--c', TR_COLOR.ninguna);
+      c.classList.remove('vacia');
+      c.classList.add('llego');
+    }
+  }
+
+  // ---------- Al pulsar un dato del JSON o una celda ----------
+  async function mostrarDato(campo) {
+    if (tr.reproduciendo || !tr.datos) return;
+    limpiarMarcas();
+    pasoTr(0);
+    const el = pintarDato(campo);
+    if (!el) return;
+    const destinos = destinosDe(campo);
+    const texto = el.textContent;
+    if (!destinos.length) {
+      explicar(linea(mono(texto), flechaT(), mono('no se copia a PostgreSQL', TR_COLOR.ninguna)), linea(notaDe(campo)));
+      el.classList.add('sacude');
+      return;
+    }
+    const renglon = /^items\.(\d+)\./.exec(campo);
+    const nombres = [...new Set(destinos.map(claveEtl))];
+    const partes = [mono(texto), flechaT()];
+    nombres.forEach((nombre, i) => {
+      if (i) partes.push(' y ');
+      const cuantos = destinos.filter((k) => claveEtl(k) === nombre).length;
+      const extra = renglon ? `, renglón ${Number(renglon[1]) + 1}` : cuantos > 1 ? ` (${cuantos} renglones)` : '';
+      partes.push(mono(nombre + extra, TR_COLOR[tablaDe(nombre)]));
+    });
+    explicar(linea(...partes), linea(notaDe(campo)));
+    await Promise.all(destinos.map((k, i) => enviar(el.querySelector('.valor') || el, k, i * 130)));
+  }
+
+  function mostrarCelda(clave) {
+    if (tr.reproduciendo || !tr.datos) return;
+    const campo = origenDe(clave);
+    if (campo) { mostrarDato(campo); return; }
+    limpiarMarcas();
+    pasoTr(0);
+    const celda = elCelda(clave);
+    const color = TR_COLOR[tablaDe(clave)];
+    celda.style.setProperty('--c', color);
+    celda.classList.add('llego');
+    celda.closest('.tabla-pg').classList.add('destino');
+    explicar(
+      linea(mono(`${claveEtl(clave)} = ${celda.textContent}`, color), flechaT(), mono('no viene del documento', TR_COLOR.ninguna)),
+      linea(TR_ETL[claveEtl(clave)] || 'Lo agrega el ETL al cargar.'),
+    );
+  }
+
+  // ---------- La animacion completa: extraer, transformar y cargar ----------
+  async function reproducir() {
+    const d = tr.datos;
+    if (tr.reproduciendo || !d) return;
+    const turno = ++tr.turno;
+    const sigue = () => turno === tr.turno;
+    const btn = $('#tr-reproducir');
+    tr.reproduciendo = true;
+    btn.disabled = true;
+    btn.textContent = 'Reproduciendo…';
+    try {
+      const json = $('#tr-json');
+      const items = d.documento.items || [];
+      const valor = (campo) => { const el = elDato(campo); return el && (el.querySelector('.valor') || el); };
+      const mandar = (campo, clave, retraso) => enviar(valor(campo), clave, retraso);
+      limpiarMarcas();
+      $$('.celda', $('#tr-tablas')).forEach((c) => c.classList.add('vacia'));
+      $('.tr-pasos').scrollIntoView({ behavior: sinMovimiento ? 'auto' : 'smooth', block: 'start' });
+
+      // 1. Extraer
+      pasoTr(1);
+      explicar(linea(tituloT('1. Extraer')), linea(`El ETL lee de ${d.clusterNombre} las ventas guardadas después de su última sincronización. Este documento es una de ellas.`));
+      json.classList.add('leyendo');
+      await espera(2000);
+      json.classList.remove('leyendo');
+      if (!sigue()) return;
+
+      // 2. Transformar: el documento se divide en partes
+      pasoTr(2);
+      const grupos = [
+        ['clientes', 'El dato del cliente irá a la tabla clientes.'],
+        ['ventas', 'El encabezado de la venta irá a la tabla ventas.'],
+        ['venta_detalle', 'Cada artículo del arreglo items será una fila de venta_detalle.'],
+        ['ninguna', 'Lo que queda en gris no se copia: PostgreSQL no lo necesita.'],
+      ];
+      for (const [tabla, texto] of grupos) {
+        const campos = $$('.dato', json).map((x) => x.dataset.campo).filter((c) => {
+          const ds = destinosDe(c);
+          return tabla === 'ninguna' ? !ds.length : ds.length > 0 && tablaDe(ds[0]) === tabla;
+        });
+        if (!campos.length) continue;
+        explicar(linea(tituloT('2. Transformar')), linea(texto));
+        for (const c of campos) { pintarDato(c, 'pintado'); await espera(60); }
+        await espera(1000);
+        if (!sigue()) return;
+      }
+
+      // 3. Cargar: primero el cliente, luego la venta y al final sus renglones
+      pasoTr(3);
+      if (d.tablas.clientes) {
+        explicar(linea(tituloT('3. Cargar · clientes')), linea('Primero el cliente: el teléfono se inserta en clientes (si ya existía no se duplica) y PostgreSQL responde con su id.'));
+        await mandar('telefonoCliente', 'clientes.telefono');
+        revelar('clientes.id', 'clientes.registrado_en');
+        await espera(1000);
+        if (!sigue()) return;
+      }
+      explicar(linea(tituloT('3. Cargar · ventas')), linea('Después el encabezado: una sola fila en ventas. El _id de MongoDB es su llave primaria y el id del cliente queda como llave foránea.'));
+      const encabezado = [['_id', 'ventas.id'], ['sucursalId', 'ventas.sucursal_id'], ['caja', 'ventas.caja'], ['cajero', 'ventas.cajero'], ['total', 'ventas.total'], ['metodoPago', 'ventas.metodo_pago'], ['fecha', 'ventas.fecha']];
+      await Promise.all(encabezado.map(([campo, clave], i) => mandar(campo, clave, i * 150)));
+      if (!sigue()) return;
+      if (d.tablas.clientes) await enviar(elCelda('clientes.id'), 'ventas.cliente_id');
+      else revelar('ventas.cliente_id');
+      revelar('ventas.cluster_id', 'ventas.sincronizado_en');
+      await espera(1000);
+      if (!sigue()) return;
+
+      explicar(linea(tituloT('3. Cargar · venta_detalle')), linea(`Al final los artículos: cada elemento del arreglo items se vuelve una fila (${items.length} en esta venta), ligada a la venta por venta_id.`));
+      for (let i = 0; i < items.length; i++) {
+        const fila = [['_id', 'venta_id']].concat(Object.keys(TR_ITEM).map((c) => [`items.${i}.${c}`, TR_ITEM[c][0]]));
+        await Promise.all(fila.map(([campo, col], n) => mandar(campo, `venta_detalle.${i}.${col}`, n * 110)));
+        revelar(`venta_detalle.${i}.renglon`);
+        await espera(500);
+        if (!sigue()) return;
+      }
+
+      pasoTr(4);
+      const filasCliente = d.tablas.clientes ? '1 fila en clientes, ' : '';
+      explicar(linea(tituloT('Listo')), linea(`1 documento de MongoDB quedó como ${filasCliente}1 fila en ventas y ${items.length} en venta_detalle. Pulsa cualquier dato para repasar a dónde fue.`));
+    } finally {
+      if (sigue()) {
+        tr.reproduciendo = false;
+        btn.disabled = false;
+        btn.textContent = '▶ Reproducir animación';
+        $$('.celda.vacia', $('#tr-tablas')).forEach((c) => c.classList.remove('vacia'));
+      }
+    }
+  }
+
+  async function cargarTransformacion() {
+    tr.turno++; // corta la animacion que estuviera corriendo
+    tr.reproduciendo = false;
+    const btn = $('#tr-reproducir');
+    btn.disabled = false;
+    btn.textContent = '▶ Reproducir animación';
+    try {
+      let r = await fetch('/otzo/transformacion?n=' + tr.n);
+      if (r.status === 404 && tr.n) { tr.n = 0; r = await fetch('/otzo/transformacion?n=0'); }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo consultar la API de Otzo.');
+      const d = await r.json();
+      tr.datos = d;
+      limpiarMarcas();
+      pasoTr(0);
+      $('#tr-origen').textContent = `Documento de ventas · ${d.clusterNombre}`;
+      pintarJson(d.documento);
+      pintarTablas(d);
+      $('#tr-lienzo').hidden = false;
+      $('#tr-vacio').hidden = true;
+      explicar(linea(tituloT('¿A dónde va cada dato?')), linea('Pulsa un dato del JSON o una celda de las tablas. Con «Reproducir animación» ves el proceso completo: extraer, transformar y cargar.'));
+    } catch (err) {
+      if (!tr.datos) {
+        $('#tr-vacio').hidden = false;
+        $('#tr-vacio').textContent = err.message;
+        explicar();
+      }
+    }
+  }
+  $('#tr-otro').onclick = () => { tr.n++; cargarTransformacion(); };
+  $('#tr-reproducir').onclick = reproducir;
+
+
+  // ====================================================================
+  //  Pestana Movimientos: ultimos documentos de cada cluster
+  // ====================================================================
+  const mov = { tipo: 'todo', cluster: 0, auto: true, reloj: null, turno: 0, datos: null, pagina: 1 };
+  const NOMBRE_COL = { ventas: 'ventas', operaciones: 'operaciones', productos: 'productos' };
+  function pintarResumenMov(totales) {
+    const cont = $('#mov-resumen');
+    cont.replaceChildren();
+    for (const t of totales) {
+      const bt = document.createElement('button');
+      bt.type = 'button';
+      bt.className = 'mov-cl c' + t.cluster;
+      bt.setAttribute('aria-pressed', mov.cluster === t.cluster);
+      const titulo = document.createElement('b'); titulo.textContent = 'Cluster Mongo #' + t.cluster;
+      const cifras = document.createElement('span'); cifras.className = 'cifras-m';
+      for (const [k, n] of [['ventas', 'Ventas'], ['operaciones', 'Operaciones'], ['productos', 'Productos']]) {
+        const s = document.createElement('span'); const st = document.createElement('strong'); st.textContent = num(t[k]); s.append(st, n); cifras.append(s);
+      }
+      bt.append(titulo, cifras);
+      bt.onclick = () => { mov.cluster = mov.cluster === t.cluster ? 0 : t.cluster; mov.pagina = 1; cargarMov(); };
+      cont.append(bt);
+    }
+  }
+  function pintarMov() {
+    const d = mov.datos;
+    if (!d) return;
+    pintarResumenMov(d.totales);
+    const cuerpo = $('#mov-filas');
+    cuerpo.replaceChildren();
+    for (const m of d.filas) {
+      const fila = document.createElement('tr');
+      const celda = (...hijos) => { const td = document.createElement('td'); td.append(...hijos); fila.append(td); return td; };
+      celda(fechaHora(m.fecha)).className = 'hora-m';
+      const cl = document.createElement('span'); cl.className = 'insignia-cl c' + m.cluster; cl.style.marginLeft = '0'; cl.textContent = 'Clúster #' + m.cluster;
+      celda(cl);
+      const col = document.createElement('code'); col.textContent = NOMBRE_COL[m.coleccion] || m.coleccion;
+      celda(col);
+      const tx = celda(m.texto); tx.className = 'mov-texto';
+      if (m.detalle) { const sm = document.createElement('small'); sm.textContent = m.detalle; tx.append(sm); }
+      const op = document.createElement('span'); op.className = 'op-m op-' + (OPS[m.operacion] || 'read'); op.textContent = m.operacion;
+      celda(op);
+      celda(quien(m.cliente));
+      const idc = document.createElement('span'); idc.className = 'mov-id';
+      const code = document.createElement('code'); code.textContent = m.id;
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'copiar'; bt.textContent = 'Copiar';
+      bt.title = 'Copia el filtro para buscarlo en Atlas';
+      bt.onclick = async () => {
+        const filtro = '{ _id: ObjectId("' + m.id + '") }';
+        try { await navigator.clipboard.writeText(filtro); } catch { const ta = document.createElement('textarea'); ta.value = filtro; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+        bt.textContent = 'Copiado'; bt.classList.add('hecho');
+        setTimeout(() => { bt.textContent = 'Copiar'; bt.classList.remove('hecho'); }, 1500);
+      };
+      idc.append(code, bt);
+      celda(idc);
+      const pg = document.createElement('span'); pg.className = 'estado-pg ' + (m.sincronizado ? 'si' : 'no'); pg.textContent = m.sincronizado ? 'Sí' : 'Pendiente';
+      celda(pg);
+      cuerpo.append(fila);
+    }
+    const vacio = $('#mov-vacio');
+    vacio.hidden = d.filas.length > 0;
+    vacio.textContent = d.filtro.q ? 'No se encontró ningún documento con esa búsqueda.' : 'Todavía no hay movimientos.';
+    const donde = d.filtro.cluster ? 'del Cluster Mongo #' + d.filtro.cluster : 'de los cinco clústeres';
+    const desde = d.filas.length ? (d.pagina - 1) * d.porPagina + 1 : 0;
+    const rango = d.filas.length ? 'Movimientos ' + num(desde) + ' a ' + num(desde + d.filas.length - 1) + ' de ' + num(d.total) + ' ' : 'Sin movimientos ';
+    $('#mov-estado').textContent = (d.filtro.q ? 'Resultados de «' + d.filtro.q + '». ' : '') + rango + donde + ', del más nuevo al más viejo. Actualizado a las ' + hora(d.generado) + '.';
+    // Paginas de 20 renglones
+    mov.pagina = d.pagina;
+    $('#mov-paginas').hidden = d.paginas <= 1;
+    $('#mov-pagina').textContent = 'Página ' + num(d.pagina) + ' de ' + num(d.paginas);
+    $('#mov-primera').disabled = $('#mov-anterior').disabled = d.pagina <= 1;
+    $('#mov-siguiente').disabled = $('#mov-ultima').disabled = d.pagina >= d.paginas;
+    mov.paginas = d.paginas;
+  }
+  function irPagina(n) {
+    mov.pagina = Math.min(Math.max(1, n), mov.paginas || 1);
+    cargarMov();
+    $('#mov-estado').scrollIntoView({ block: 'nearest' });
+  }
+  $('#mov-primera').onclick = () => irPagina(1);
+  $('#mov-anterior').onclick = () => irPagina(mov.pagina - 1);
+  $('#mov-siguiente').onclick = () => irPagina(mov.pagina + 1);
+  $('#mov-ultima').onclick = () => irPagina(mov.paginas);
+  async function cargarMov() {
+    const turno = ++mov.turno;
+    const q = $('#mov-q').value.trim();
+    const params = new URLSearchParams({ tipo: mov.tipo, cluster: String(mov.cluster), pagina: String(mov.pagina) });
+    if (q) params.set('q', q);
+    try {
+      const r = await fetch('/otzo/movimientos?' + params);
+      if (!r.ok) throw new Error();
+      const d = await r.json();
+      if (turno !== mov.turno) return;
+      mov.datos = d;
+      pintarMov();
+    } catch {
+      if (turno === mov.turno) $('#mov-estado').textContent = 'No se pudo consultar la API de Otzo. Se reintenta solo.';
+    }
+  }
+  function relojMov() {
+    clearInterval(mov.reloj);
+    // Solo se actualiza sola la primera pagina: en las demas los renglones se recorrerian mientras se leen.
+    if (vista === 'movimientos' && mov.auto) mov.reloj = setInterval(() => { if (!document.hidden && !$('#mov-q').value.trim() && mov.pagina === 1) cargarMov(); }, 5000);
+  }
+  let esperaBusqueda = null;
+  $('#mov-q').addEventListener('input', () => { clearTimeout(esperaBusqueda); esperaBusqueda = setTimeout(() => { mov.pagina = 1; cargarMov(); }, 400); });
+  $$('#mov-tipo button').forEach((b) => { b.onclick = () => { mov.tipo = b.dataset.tipo; mov.pagina = 1; elegir($('#mov-tipo'), b); cargarMov(); }; });
+  $('#mov-actualizar').onclick = cargarMov;
+  $('#mov-auto').onclick = (e) => { mov.auto = !mov.auto; e.currentTarget.setAttribute('aria-checked', mov.auto); relojMov(); };
+  window.otzoMovListo = true;
+  if (vista === 'movimientos') { cargarMov(); relojMov(); }
+
+  // ---------- Eventos en vivo ----------
+  const fuente = new EventSource('/eventos');
+  fuente.onopen = () => cargar().catch(() => {});
+  fuente.onmessage = (m) => manejar(JSON.parse(m.data));
+})();
+</script>
+</body>
+</html>
