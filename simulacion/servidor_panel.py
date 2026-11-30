@@ -109,6 +109,15 @@ class AtencionDelPanel(BaseHTTPRequestHandler):
         finally:
             desuscribir_navegador(cola)
 
+    def reenviar_caida_a_la_api(self, cuerpo):
+        """Apagar o encender la base principal de Neon lo hace la API (ella tiene la llave de Neon)."""
+        apagar = cuerpo.get("apagar") if isinstance(cuerpo, dict) else None
+        try:
+            _codigo, datos, _encabezados = cliente_api.pedir("POST", "/api/simulacion/caida-principal", {"apagar": apagar}, segundos_de_espera=60)
+            self.responder_json(200, datos)
+        except cliente_api.ErrorDeLaApi as error:
+            self.responder_json(error.codigo or 502, error.cuerpo or {"error": str(error)})
+
     def pasar_consulta_a_la_api(self, ruta, parametros):
         """Solo pasan los parametros permitidos y que cumplen su regla; lo demas se descarta."""
         ruta_en_la_api, reglas = CONSULTAS_A_LA_API[ruta]
@@ -157,6 +166,9 @@ class AtencionDelPanel(BaseHTTPRequestHandler):
         if ruta == "/sincronizar":
             datos, problema = monitoreo_api.sincronizar_ahora()
             self.responder_orden(problema, datos)
+            return
+        if ruta == "/caida-principal":
+            self.reenviar_caida_a_la_api(cuerpo)
             return
         self.responder_json(404, {"error": "No encontrado."})
 

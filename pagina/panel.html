@@ -629,6 +629,8 @@
         <div class="grupo-f">
           <span class="auto"><button type="button" class="interruptor" role="switch" aria-checked="false" data-auto="todos" aria-labelledby="lbl-todos-d"><span class="perilla"></span></button><span id="lbl-todos-d">Activar los <span class="n-bots">100</span> bots</span></span>
           <button type="button" class="btn amarillo" id="sincronizar">Sincronizar ahora</button>
+          <button type="button" class="btn" id="caer-principal" title="Apaga de verdad la base principal de Neon: la API pasa al respaldo">Apagar base principal</button>
+          <button type="button" class="btn" id="levantar-principal" title="Enciende la base principal: la API la pone al dia y regresa a ella">Encender base principal</button>
         </div>
       </div>
       <div class="sync-fila">
@@ -1844,6 +1846,25 @@
   $$('[data-auto]').forEach((s) => {
     s.onclick = () => post(`/${s.dataset.auto}/auto`, { activo: s.getAttribute('aria-checked') !== 'true' }).catch(() => {});
   });
+  // Simulacion de caida: la API apaga o enciende de verdad la base principal de Neon.
+  async function caidaDePrincipal(apagar, boton) {
+    const texto = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = apagar ? 'Apagando…' : 'Encendiendo…';
+    try {
+      const datos = await post('/caida-principal', { apagar });
+      $('#s-error').hidden = false;
+      $('#s-error').textContent = datos.mensaje || 'Listo.';
+    } catch (err) {
+      $('#s-error').hidden = false;
+      $('#s-error').textContent = err.message;
+    }
+    boton.disabled = false;
+    boton.textContent = texto;
+  }
+  $('#caer-principal').onclick = (e) => caidaDePrincipal(true, e.currentTarget);
+  $('#levantar-principal').onclick = (e) => caidaDePrincipal(false, e.currentTarget);
+
   $('#sincronizar').onclick = async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
